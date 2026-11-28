@@ -7,10 +7,12 @@ from vllm.third_party.flash_linear_attention.ops.l2norm import l2norm_fwd
 
 from vllm_ascend.ops.triton.fused_gdn_gating import fused_gdn_gating_patch
 from vllm_ascend.ops.triton.gdn_decode_preprocess import fused_gdn_decode_preprocess
+from vllm_ascend.ops.triton.triton_utils import init_device_properties_triton
 
 
 @pytest.mark.parametrize("tokens", [32, 64, 128])
 def test_fused_gdn_decode_preprocess_replays(tokens):
+    init_device_properties_triton()
     key_heads, value_heads, dim = 8, 16, 128
     packed_width = (2 * key_heads + value_heads) * dim
     torch.manual_seed(42)
