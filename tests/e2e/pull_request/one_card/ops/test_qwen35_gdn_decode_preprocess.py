@@ -10,7 +10,7 @@ from vllm_ascend.ops.triton.gdn_decode_preprocess import fused_gdn_decode_prepro
 from vllm_ascend.ops.triton.triton_utils import init_device_properties_triton
 
 
-@pytest.mark.parametrize("tokens", [32, 64, 128])
+@pytest.mark.parametrize("tokens", [1, 2, 7, 32, 33, 64, 128])
 def test_fused_gdn_decode_preprocess_replays(tokens):
     init_device_properties_triton()
     key_heads, value_heads, dim = 8, 16, 128

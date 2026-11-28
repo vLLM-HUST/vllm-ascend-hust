@@ -51,7 +51,10 @@ from vllm_ascend.ops.gdn_input_norm_host import gdn_split_ba, is_split_ba_enable
 from vllm_ascend.ops.triton.fla.chunk import chunk_gated_delta_rule
 from vllm_ascend.ops.triton.fla.fused_qkvzba_split_reshape import fused_qkvzba_split_reshape_cat
 from vllm_ascend.ops.triton.fla.utils import clear_ssm_states
-from vllm_ascend.ops.triton.gdn_decode_preprocess import fused_gdn_decode_preprocess
+from vllm_ascend.ops.triton.gdn_decode_preprocess import (
+    fused_gdn_decode_preprocess,
+    fused_gdn_decode_preprocess_supported,
+)
 from vllm_ascend.ops.triton.mamba.causal_conv1d import extract_last_width
 
 # W3-F2 (2026-10-15): merge in_proj_ba into in_proj_qkvz -> one MatMulV2 per
@@ -576,6 +579,9 @@ class AscendGatedDeltaNetAttention(GatedDeltaNetAttention, HpcModule):
             and forward_context.cudagraph_runtime_mode in (CUDAGraphMode.NONE, CUDAGraphMode.FULL)
             and get_ascend_config().qwen35_gdn_decode_preprocess
             and 0 < num_actual_tokens <= _MAX_FUSED_DECODE_TOKENS
+            and fused_gdn_decode_preprocess_supported(
+                self.num_k_heads // self.tp_size, self.num_v_heads // self.tp_size
+            )
             and mixed_qkv_non_spec.stride(-1) == a.stride(-1) == b.stride(-1) == 1
         ):
             query, key, value, g, beta = fused_gdn_decode_preprocess(
