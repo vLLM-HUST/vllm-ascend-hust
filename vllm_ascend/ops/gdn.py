@@ -20,6 +20,7 @@ import os
 import torch
 import torch_npu
 from einops import rearrange
+from vllm.config.compilation import CUDAGraphMode
 from vllm.distributed import get_pcp_group
 from vllm.forward_context import get_forward_context
 from vllm.model_executor.layers.hpc import HpcModule
@@ -31,6 +32,7 @@ from vllm.v1.attention.backend import AttentionBackend, AttentionMetadata  # typ
 from vllm.v1.attention.backends.gdn_attn import GDNAttentionMetadata
 from vllm.v1.attention.backends.utils import PAD_SLOT_ID
 
+from vllm_ascend.ascend_config import get_ascend_config
 from vllm_ascend.attention.utils import (
     maybe_save_kv_layer_to_connector,
     wait_for_kv_layer_from_connector,
@@ -49,6 +51,7 @@ from vllm_ascend.ops.gdn_input_norm_host import gdn_split_ba, is_split_ba_enable
 from vllm_ascend.ops.triton.fla.chunk import chunk_gated_delta_rule
 from vllm_ascend.ops.triton.fla.fused_qkvzba_split_reshape import fused_qkvzba_split_reshape_cat
 from vllm_ascend.ops.triton.fla.utils import clear_ssm_states
+from vllm_ascend.ops.triton.gdn_decode_preprocess import fused_gdn_decode_preprocess
 from vllm_ascend.ops.triton.mamba.causal_conv1d import extract_last_width
 
 # W3-F2 (2026-10-15): merge in_proj_ba into in_proj_qkvz -> one MatMulV2 per
@@ -57,6 +60,8 @@ from vllm_ascend.ops.triton.mamba.causal_conv1d import extract_last_width
 # 一次性完成并替换 weight —— v1 的 forward 内 lazy 实例缓存在 dynamo 下失效
 # (每步重 cat, 1015-175721 窗实测 ConcatD +2636ms 净回归)。
 _MERGE_GDN_INPROJ = os.environ.get("VLLM_HUST_GDN_MERGE_INPROJ", "0") == "1"
+_MAX_FUSED_DECODE_TOKENS = 128
+
 
 # Read once at import: process-constant, so dynamo folds it at trace time
 # instead of depending on a traced shape.
@@ -552,6 +557,44 @@ class AscendGatedDeltaNetAttention(GatedDeltaNetAttention, HpcModule):
             mixed_qkv_non_spec = output_non_spec
         else:
             mixed_qkv_non_spec = None
+
+        desc = forward_context.batch_descriptor
+        if (
+            spec_sequence_masks is None
+            and attn_metadata.num_prefills == 0
+            and mixed_qkv_non_spec is not None
+            and mixed_qkv_non_spec.device.type == "npu"
+            and mixed_qkv_non_spec.dtype == a.dtype == b.dtype == torch.bfloat16
+            and self.head_k_dim == self.head_v_dim == 128
+            and self.num_v_heads == 2 * self.num_k_heads
+            and self.tp_size == 2
+            and get_pcp_group().world_size == 1
+            and self.model_config.hf_text_config.model_type == "qwen3_5_moe_text"
+            and desc is not None
+            and desc.uniform
+            # The dummy warmup uses NONE before FULL graph capture.
+            and forward_context.cudagraph_runtime_mode in (CUDAGraphMode.NONE, CUDAGraphMode.FULL)
+            and get_ascend_config().qwen35_gdn_decode_preprocess
+            and 0 < num_actual_tokens <= _MAX_FUSED_DECODE_TOKENS
+            and mixed_qkv_non_spec.stride(-1) == a.stride(-1) == b.stride(-1) == 1
+        ):
+            query, key, value, g, beta = fused_gdn_decode_preprocess(
+                mixed_qkv_non_spec, a, b, self.A_log, self.dt_bias, self.num_k_heads // self.tp_size
+            )
+            result = torch.ops._C_ascend.npu_recurrent_gated_delta_rule(
+                query=query,
+                key=key,
+                value=value,
+                g=g,
+                beta=beta,
+                state=ssm_state,
+                scale=self.head_k_dim**-0.5,
+                actual_seq_lengths=attn_metadata.non_spec_decode_metadata.actual_seq_lengths,
+                ssm_state_indices=non_spec_state_indices_tensor,
+            )
+            core_attn_out[:num_actual_tokens] = result
+            maybe_save_kv_layer_to_connector("", [])
+            return
 
         query_spec, key_spec, value_spec = _rearrange_mixed_qkv(self, mixed_qkv_spec)
         query_non_spec, key_non_spec, value_non_spec = _rearrange_mixed_qkv(self, mixed_qkv_non_spec)
