@@ -63,6 +63,9 @@ from vllm_ascend.ops.triton.mamba.causal_conv1d import extract_last_width
 # 一次性完成并替换 weight —— v1 的 forward 内 lazy 实例缓存在 dynamo 下失效
 # (每步重 cat, 1015-175721 窗实测 ConcatD +2636ms 净回归)。
 _MERGE_GDN_INPROJ = os.environ.get("VLLM_HUST_GDN_MERGE_INPROJ", "0") == "1"
+# Env alias for additional_config.qwen35_gdn_decode_preprocess, so service
+# deployments can gate the fused decode preprocess like every other host op.
+_DECODE_PREPROCESS_ENV = os.environ.get("VLLM_HUST_GDN_DECODE_PREPROCESS", "0") == "1"
 _MAX_FUSED_DECODE_TOKENS = 128
 
 
@@ -577,7 +580,7 @@ class AscendGatedDeltaNetAttention(GatedDeltaNetAttention, HpcModule):
             and desc.uniform
             # The dummy warmup uses NONE before FULL graph capture.
             and forward_context.cudagraph_runtime_mode in (CUDAGraphMode.NONE, CUDAGraphMode.FULL)
-            and get_ascend_config().qwen35_gdn_decode_preprocess
+            and (get_ascend_config().qwen35_gdn_decode_preprocess or _DECODE_PREPROCESS_ENV)
             and 0 < num_actual_tokens <= _MAX_FUSED_DECODE_TOKENS
             and fused_gdn_decode_preprocess_supported(
                 self.num_k_heads // self.tp_size, self.num_v_heads // self.tp_size
