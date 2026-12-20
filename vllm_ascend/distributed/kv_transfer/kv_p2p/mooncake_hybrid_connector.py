@@ -2170,9 +2170,7 @@ def zmq_ctx(socket_type: Any, addr: str) -> Iterator[zmq.Socket]:  # type: ignor
             ctx.destroy(linger=0)
 
 
-def group_concurrent_contiguous(
-    src: list[int], dst: list[int]
-) -> tuple[list[npt.NDArray[np.int64]], list[npt.NDArray[np.int64]]]:
+def group_concurrent_contiguous(src: list[int], dst: list[int]) -> tuple[list[list[int]], list[list[int]]]:
     """Vectorised NumPy implementation."""
     src_indices: npt.NDArray[np.int64] = np.array(src, dtype=np.int64)
     dst_indices: npt.NDArray[np.int64] = np.array(dst, dtype=np.int64)
@@ -2184,10 +2182,7 @@ def group_concurrent_contiguous(
     src_groups = np.split(src_indices, brk)
     dst_groups = np.split(dst_indices, brk)
 
-    src_groups = [g.tolist() for g in src_groups]
-    dst_groups = [g.tolist() for g in dst_groups]
-
-    return src_groups, dst_groups
+    return [g.tolist() for g in src_groups], [g.tolist() for g in dst_groups]
 
 
 def string_to_int64_hash(input_str):

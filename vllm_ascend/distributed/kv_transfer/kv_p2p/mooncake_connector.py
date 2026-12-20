@@ -4197,10 +4197,7 @@ def group_concurrent_contiguous(
     src_groups = np.split(src_indices, brk)
     dst_groups = np.split(dst_indices, brk)
 
-    src_groups = [g.tolist() for g in src_groups]
-    dst_groups = [g.tolist() for g in dst_groups]
-
-    return src_groups, dst_groups
+    return [g.tolist() for g in src_groups], [g.tolist() for g in dst_groups]
 
 
 def split_if_not_byte_contiguous(

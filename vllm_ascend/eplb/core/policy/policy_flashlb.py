@@ -933,7 +933,7 @@ class FlashLB(EplbPolicy):
             new_deployed_replicas[layer] = best_replicas
             new_average_to_peak_ratio[layer] = 1 / best_score
 
-            current_deployment = self.current_deployment.get(layer, None)
+            current_deployment = self.current_deployment[layer]
             if -1 in best_deployment:
                 new_deployment[layer] = current_deployment
             else:
