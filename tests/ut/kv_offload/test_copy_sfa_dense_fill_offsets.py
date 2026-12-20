@@ -24,6 +24,8 @@ def test_dense_fill_uses_exact_int64_offsets_above_2gib_and_4gib(monkeypatch, bl
     copy = Mock()
     monkeypatch.setattr(manager, "copy_sfa_kv", copy)
     values = [[5, 7, 9], [150_000_003, 320_000_007, 11]]
+    block_table: np.ndarray | torch.Tensor
+    original: np.ndarray | torch.Tensor
     if block_table_kind == "numpy-int32":
         block_table = np.array(values, dtype=np.int32)
         original = block_table.copy()
