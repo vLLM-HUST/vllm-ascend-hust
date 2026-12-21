@@ -257,7 +257,7 @@ def test_all2all_lora_indices_restores_dtype_after_exchange() -> None:
     exchanged = torch.tensor([7, 8], dtype=torch.int64)
     handle = Mock()
     with patch(
-        "vllm_ascend.lora.fused_moe.async_all_to_all",
+        "vllm_ascend.ops.fused_moe.moe_utils.async_all_to_all",
         return_value=(None, exchanged, handle),
     ) as all_to_all:
         all2all_lora_indices(context, output_splits="out", input_splits="in", ep_group="ep")
