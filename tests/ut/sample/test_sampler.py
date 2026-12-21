@@ -117,3 +117,31 @@ def test_topk_topp_forward_and_apply_helpers():
     assert npu_unchanged.shape == logits.shape
     npu_filtered = _apply_top_k_top_p_torch_npu(logits.clone(), k, p)
     assert npu_filtered.shape == logits.shape
+
+
+def test_top_p_renormalizes_after_top_k_in_mixed_batch():
+    # The largest probability rises from 0.644 to 0.731 after keeping two
+    # logits. A threshold of 0.7 should retain just one token in that row.
+    logits = torch.tensor([[3.0, 2.0, 1.0, 0.0], [3.0, 2.0, 1.0, 0.0], [0.0, 2.0, 3.0, 1.0]])
+    k = torch.tensor([2, 4, 2], dtype=torch.int32)
+    p = torch.tensor([0.7, 0.7, 1.0])
+    masked = -float("inf")
+    expected = torch.tensor([[3.0, masked, masked, masked], [3.0, 2.0, masked, masked], [masked, 2.0, 3.0, masked]])
+    actual = _apply_top_k_top_p_pytorch(logits, k, p)
+    torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+
+
+def test_top_k_preserves_full_vocab_and_distinguishes_underflowed_logits():
+    logits = torch.tensor([[0.0, -200.0, -201.0], [0.0, -200.0, -201.0]])
+    k = torch.tensor([2, 3], dtype=torch.int32)
+    expected = logits.clone()
+    expected[0, 2] = -float("inf")
+    actual = _apply_top_k_top_p_pytorch(logits, k, None)
+    torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+
+
+def test_top_p_preserves_ascend_cutoff_ties():
+    logits = torch.tensor([[0.0, 2.0, 1.0, 1.0]])
+    actual = _apply_top_k_top_p_pytorch(logits, None, torch.tensor([0.7]))
+    expected = torch.tensor([[-float("inf"), 2.0, 1.0, 1.0]])
+    torch.testing.assert_close(actual, expected, rtol=0, atol=0)

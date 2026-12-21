@@ -119,30 +119,24 @@ def _apply_top_k_top_p_pytorch(
     if p is None and k is None:
         return logits
 
-    probs = logits.softmax(dim=-1)
-    probs_sort, _ = probs.sort(dim=-1, descending=False)
-
+    # Sort once and compare cutoffs in logit space. Sorting probabilities
+    # before masking top-k would leave top-p normalized over the full vocab.
+    sorted_logits = logits.sort(dim=-1).values
     if k is not None:
-        top_k_count = probs_sort.size(1) - k.to(torch.long)  # shape: (batch, )
-        top_k_count = top_k_count.unsqueeze(dim=1)
-        top_k_cutoff = probs_sort.gather(-1, top_k_count)
-
-        # Make sure the no top-k rows are no-op.
-        no_top_k_mask = (k == logits.shape[1]).unsqueeze(dim=1)
-        top_k_cutoff.masked_fill_(no_top_k_mask, -float("inf"))
-
-        elements_to_discard = probs < top_k_cutoff
-        logits.masked_fill_(elements_to_discard, -float("inf"))
+        first_kept = (logits.size(1) - k.to(torch.long)).unsqueeze(1)
+        cutoff = sorted_logits.gather(1, first_kept)
+        if p is None:
+            return logits.masked_fill_(logits < cutoff, -float("inf"))
+        sorted_logits.masked_fill_(sorted_logits < cutoff, -float("inf"))
 
     if p is not None:
-        cumprob = torch.cumsum(probs_sort, dim=-1)
-        top_p_mask = cumprob <= 1 - p.unsqueeze(dim=1)
-        top_p_mask[:, -1] = False  # at least one
-
-        top_p_count = top_p_mask.sum(dim=-1).unsqueeze(1)
-        top_p_cutoff = probs_sort.gather(-1, top_p_count)
-        elements_to_discard = probs < top_p_cutoff
-        logits.masked_fill_(elements_to_discard, -float("inf"))
+        cumprob = sorted_logits.softmax(dim=-1).cumsum(dim=-1)
+        top_p_mask = cumprob <= 1 - p.unsqueeze(1)
+        top_p_mask[:, -1] = False  # Keep at least one token.
+        first_kept = top_p_mask.sum(dim=-1, keepdim=True)
+        cutoff = sorted_logits.gather(1, first_kept)
+        # Keep ties at the cutoff, as in the existing Ascend sampler.
+        logits.masked_fill_(logits < cutoff, -float("inf"))
 
     return logits
 
