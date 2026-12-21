@@ -60,6 +60,15 @@ class MockSubscriber:
         self.sub.close()
 
 
+def _cpu_block_size(llm: LLM) -> int:
+    vllm_config = llm.llm_engine.vllm_config
+    extra_config = vllm_config.kv_transfer_config.kv_connector_extra_config
+    cpu_block_size = extra_config.get("block_size")
+    if cpu_block_size is None:
+        cpu_block_size = extra_config["blocks_per_chunk"] * vllm_config.cache_config.block_size
+    return int(cpu_block_size)
+
+
 def _latency_test(
     llm: LLM,
     subscriber: MockSubscriber,
@@ -73,31 +82,41 @@ def _latency_test(
     total_gpu_hit_time = 0.0
     total_cpu_hit_time = 0.0
     prompt_token_ids = [0] * 10001
-    for i in range(num_tests):
+    block_size = _cpu_block_size(llm)
+    expected_hit = (len(prompt_token_ids) - 1) // block_size * block_size
+    assert expected_hit > 0
+    # Warm up compilation and transfers on a distinct prefix. Measure all ten original prompts.
+    for i in (num_tests, *range(num_tests)):
         prompt_token_ids[0] = i
         prompts = [TokensPrompt(prompt_token_ids=prompt_token_ids)]
 
         # run generation - this should trigger saving KV cache
         start_time = time.perf_counter()
-        llm.generate(prompts, sampling_params, use_tqdm=False)
+        cold = llm.generate(prompts, sampling_params, use_tqdm=False)[0]
         cold_time = time.perf_counter() - start_time
-        total_cold_time += cold_time
+        assert cold.num_cached_tokens == 0
 
         # run generation again - should hit the GPU prefix cache
         start_time = time.perf_counter()
-        llm.generate(prompts, sampling_params, use_tqdm=False)
+        gpu = llm.generate(prompts, sampling_params, use_tqdm=False)[0]
         gpu_hit_time = time.perf_counter() - start_time
-        total_gpu_hit_time += gpu_hit_time
+        assert gpu.num_cached_tokens == expected_hit
 
         # reset prefix cache to avoid GPU hit.
-        llm.reset_prefix_cache()
+        reset_ok = llm.reset_prefix_cache()
+        assert reset_ok
 
         assert subscriber.get_new_cpu_stored_events()
 
         # run generation again - this should trigger loading from CPU
         start_time = time.perf_counter()
-        llm.generate(prompts, sampling_params, use_tqdm=False)
+        cpu = llm.generate(prompts, sampling_params, use_tqdm=False)[0]
         cpu_hit_time = time.perf_counter() - start_time
+        assert cpu.num_cached_tokens == expected_hit
+        if i == num_tests:
+            continue
+        total_cold_time += cold_time
+        total_gpu_hit_time += gpu_hit_time
         total_cpu_hit_time += cpu_hit_time
 
         if cpu_hit_time < cold_time:
@@ -114,11 +133,7 @@ def _latency_test(
 
 def _accuracy_test(llm: LLM, subscriber: MockSubscriber) -> None:
     sampling_params = SamplingParams(max_tokens=5, temperature=0)
-    vllm_config = llm.llm_engine.vllm_config
-    extra_config = vllm_config.kv_transfer_config.kv_connector_extra_config
-    cpu_block_size = extra_config.get("block_size")
-    if cpu_block_size is None:
-        cpu_block_size = extra_config["blocks_per_chunk"] * vllm_config.cache_config.block_size
+    cpu_block_size = _cpu_block_size(llm)
 
     subscriber.get_new_cpu_stored_events()
 
@@ -135,9 +150,11 @@ def _accuracy_test(llm: LLM, subscriber: MockSubscriber) -> None:
     assert len(cold_output.prompt_token_ids) % cpu_block_size == 1
     assert subscriber.get_new_cpu_stored_events()
 
-    llm.reset_prefix_cache()
+    reset_ok = llm.reset_prefix_cache()
+    assert reset_ok
     cpu_output = llm.generate(prompts, sampling_params, use_tqdm=False)[0]
 
+    assert cpu_output.num_cached_tokens == len(prompt_token_ids) - 1
     assert cpu_output.outputs[0].token_ids == cold_output.outputs[0].token_ids
 
 
@@ -149,13 +166,10 @@ def test_cpu_offloading(tmp_path, enable_tiering: bool) -> None:
 
     # configure OffloadingConnector (spec_name=CPUOffloadingSpec by default)
     extra_config: dict[str, Any] = {
-        # Keep CI host-memory and pinned-memory pressure bounded. The original
-        # CPU-only test already exercised eviction with a 1 GiB tier, which is
-        # also sufficient for validating the filesystem tiering path.
-        "cpu_bytes_to_use": 1 << 30,
-        # Match the established CPU-offloading workload. With the default
-        # 16-token GPU blocks this batches eight blocks into each CPU chunk,
-        # reducing scheduler and tier-manager overhead for long prompts.
+        # Qwen3-0.6B BF16 uses 112 KiB/token. The 78 complete 128-token
+        # chunks occupy 1092 MiB. Fit one prefix but still force eviction
+        # between distinct requests, including in the filesystem tier test.
+        "cpu_bytes_to_use": 1536 << 20,
         "block_size": 128,
         "spec_name": ("TieringOffloadingSpec" if enable_tiering else "CPUOffloadingSpec"),
     }
@@ -205,4 +219,6 @@ def test_cpu_offloading(tmp_path, enable_tiering: bool) -> None:
         _accuracy_test(llm, subscriber)
     finally:
         subscriber.close()
-        del llm
+        # Failed assertions retain the LLM via the traceback. Release the
+        # device before the next parameterized case starts.
+        llm.llm_engine.engine_core.shutdown()
