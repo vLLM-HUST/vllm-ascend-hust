@@ -96,6 +96,7 @@ jobs:
           AWS_S3_FORCE_PATH_STYLE: "false"
           AWS_REGION: ap-southeast-1
           RUNS_ON_RUNNER_NAME: ""
+          HUST_PUBLIC_A2: ${{ github.repository == 'vLLM-HUST/vllm-ascend-hust' }}
         strategy:
           fail-fast: false
           matrix:
@@ -121,9 +122,16 @@ jobs:
 
           - name: Config mirrors
             run: |
-              sed -Ei 's@(ports|archive).ubuntu.com@cache-service.nginx-pypi-cache.svc.cluster.local:8081@g' /etc/apt/sources.list
-              pip config set global.index-url http://cache-service.nginx-pypi-cache.svc.cluster.local/pypi/simple
-              pip config set global.trusted-host cache-service.nginx-pypi-cache.svc.cluster.local
+              # The HUST A2 cluster has no upstream cache-service DNS zone.
+              if [ "${HUST_PUBLIC_A2}" = "true" ]; then
+                pip config set global.index-url https://pypi.org/simple
+                echo "UV_INDEX_URL=https://pypi.org/simple" >> "$GITHUB_ENV"
+                echo "UV_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu" >> "$GITHUB_ENV"
+              else
+                sed -Ei 's@(ports|archive).ubuntu.com@cache-service.nginx-pypi-cache.svc.cluster.local:8081@g' /etc/apt/sources.list
+                pip config set global.index-url http://cache-service.nginx-pypi-cache.svc.cluster.local/pypi/simple
+                pip config set global.trusted-host cache-service.nginx-pypi-cache.svc.cluster.local
+              fi
               apt-get update -y
               apt install git zstd -y
               git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -221,7 +229,13 @@ jobs:
               export MAX_JOBS=$(( ${{ matrix.num_npus }} * 23 ))
               pip install uc-manager
               uv pip install -r requirements-dev.txt
-              uv pip install --force-reinstall --no-deps triton-ascend==3.2.2
+              # Public PyPI lacks 3.2.2. Keep the requirements.txt pin on HUST A2.
+              if [ "${HUST_PUBLIC_A2}" = "true" ]; then
+                triton_spec=$(grep -m1 "^triton-ascend==" requirements.txt)
+                uv pip install --force-reinstall --no-deps "$triton_spec"
+              else
+                uv pip install --force-reinstall --no-deps triton-ascend==3.2.2
+              fi
               # Preserve CI availability during the transition by compiling on
               # the NPU only when the CPU-produced cache is unavailable.
               if [ "$CSRC_CACHE_HIT" = "true" ]; then
@@ -235,7 +249,7 @@ jobs:
 
           - name: Install FLA NPU for A2 upstream tests
             env:
-              GIT_PROXY: https://gh-proxy.test.osinfra.cn/
+              GIT_PROXY: ${{ env.HUST_PUBLIC_A2 != 'true' && 'https://gh-proxy.test.osinfra.cn/' || '' }}
             run: |
               set -euo pipefail
               FLA_WHL=flash_linear_attention_npu_a2-26.9.1-py3-none-manylinux_2_34_aarch64.whl
