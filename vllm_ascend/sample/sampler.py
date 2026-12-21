@@ -123,8 +123,8 @@ def _apply_top_k_top_p_pytorch(
     # before masking top-k would leave top-p normalized over the full vocab.
     sorted_logits = logits.sort(dim=-1).values
     if k is not None:
-        first_kept = (logits.size(1) - k.to(torch.long)).unsqueeze(1)
-        cutoff = sorted_logits.gather(1, first_kept)
+        top_k_start = (logits.size(1) - k.to(torch.long)).unsqueeze(1)
+        cutoff = sorted_logits.gather(1, top_k_start)
         if p is None:
             return logits.masked_fill_(logits < cutoff, -float("inf"))
         sorted_logits.masked_fill_(sorted_logits < cutoff, -float("inf"))
@@ -134,6 +134,9 @@ def _apply_top_k_top_p_pytorch(
         top_p_mask = cumprob <= 1 - p.unsqueeze(1)
         top_p_mask[:, -1] = False  # Keep at least one token.
         first_kept = top_p_mask.sum(dim=-1, keepdim=True)
+        # A row with p=1 must behave as if top-p were disabled, even when
+        # small probabilities underflow to zero in a mixed batch.
+        first_kept = torch.where(p.unsqueeze(1) == 1, top_k_start if k is not None else 0, first_kept)
         cutoff = sorted_logits.gather(1, first_kept)
         # Keep ties at the cutoff, as in the existing Ascend sampler.
         logits.masked_fill_(logits < cutoff, -float("inf"))
