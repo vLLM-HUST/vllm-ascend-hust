@@ -255,7 +255,16 @@ jobs:
               FLA_WHL=flash_linear_attention_npu_a2-26.9.1-py3-none-manylinux_2_34_aarch64.whl
               FLA_SHA256=aefe29fe3f021db45276b289b1f9882f85a34ce1f9900ba94251bda490af4b6e
               FLA_DIRECT_URL="https://github.com/flashserve/flash-linear-attention-npu/releases/download/v26.9.1-release/$FLA_WHL"
-              if [ -n "${GIT_PROXY:-}" ]; then
+              if [ "${HUST_PUBLIC_A2}" = "true" ]; then
+                # The runner may mount a read-only wheel cache. Verify either source below.
+                cached_wheel="/opt/ascend-ci/wheels/$FLA_WHL"
+                if [ -f "$cached_wheel" ]; then
+                  cp "$cached_wheel" "/tmp/$FLA_WHL"
+                else
+                  curl --fail --location --show-error --silent --retry 3 --retry-delay 5 --retry-all-errors \
+                    --connect-timeout 20 --speed-time 90 --speed-limit 16384 "$FLA_DIRECT_URL" -o "/tmp/$FLA_WHL"
+                fi
+              elif [ -n "${GIT_PROXY:-}" ]; then
                 if ! curl --fail --location --show-error --silent --retry 3 --retry-delay 5 --retry-all-errors \
                   "${GIT_PROXY}${FLA_DIRECT_URL}" -o "/tmp/$FLA_WHL"; then
                   echo "::warning::FLA proxy failed; retrying the checksum-pinned official release URL"
