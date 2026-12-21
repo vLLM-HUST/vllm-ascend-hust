@@ -30,7 +30,8 @@ _REQUEST_FIELDS = (
 
 def _send_arrays(connection: Connection, arrays: dict[str, np.ndarray]) -> None:
     buffer = BytesIO()
-    np.savez(buffer, **arrays)
+    # The fixed protocol fields never contain the reserved allow_pickle key.
+    np.savez(buffer, **arrays)  # type: ignore[arg-type]
     connection.send_bytes(buffer.getvalue())
 
 
