@@ -145,3 +145,12 @@ def test_top_p_preserves_ascend_cutoff_ties():
     actual = _apply_top_k_top_p_pytorch(logits, None, torch.tensor([0.7]))
     expected = torch.tensor([[-float("inf"), 2.0, 1.0, 1.0]])
     torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+
+
+def test_disabled_top_p_matches_standalone_row_after_softmax_underflow():
+    logits = torch.tensor([[0.0, -200.0, -201.0], [3.0, 2.0, 1.0]])
+    p = torch.tensor([1.0, 0.7])
+    for k in (None, torch.tensor([2, 2], dtype=torch.int32)):
+        standalone = _apply_top_k_top_p_pytorch(logits[:1].clone(), None if k is None else k[:1], None)
+        mixed = _apply_top_k_top_p_pytorch(logits.clone(), k, p)
+        torch.testing.assert_close(mixed[:1], standalone, rtol=0, atol=0)
