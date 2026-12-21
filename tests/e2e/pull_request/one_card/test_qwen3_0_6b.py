@@ -37,6 +37,8 @@ def test_dense_default_full_and_piecewise_graph():
     runner_kwargs = {
         "model_name": "Qwen/Qwen3-0.6B",
         "max_model_len": 1024,
+        # Leave room for FIA workspace while capturing both graph modes on 64 GiB A2.
+        "gpu_memory_utilization": 0.6,
         "cudagraph_capture_sizes": [1, 2, 4, 8],
     }
     compare_logprobs(runner_kwargs=runner_kwargs, prompts=PROMPTS_SHORT)
