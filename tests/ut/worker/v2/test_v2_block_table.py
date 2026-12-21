@@ -158,6 +158,7 @@ def test_compute_slot_mappings_launches_kernel_and_honors_out():
     kwargs = kernel.__getitem__.return_value.call_args.kwargs
     assert kwargs["PAD_ID"] == PAD_SLOT_ID
     assert kwargs["CP_SIZE"] == 2
+    assert kwargs["dcp_sharded"] is None
     assert kwargs["CP_INTERLEAVE"] == 4
     if "USE_BLOCK_TABLE_STAGING" in kwargs:
         assert kwargs["USE_BLOCK_TABLE_STAGING"] is True
@@ -173,6 +174,7 @@ def test_compute_slot_mappings_launches_kernel_and_honors_out():
 def test_compute_slot_mappings_passes_enabled_mask_on_newer_vllm():
     tables = _make_uninitialized_tables()
     enabled = tables.slot_mapping_enabled
+    tables.dcp_sharded = torch.tensor([True, False], dtype=torch.bool)
     idx_mapping = torch.tensor([0, 1], dtype=torch.int32)
     query_start_loc = torch.tensor([0, 1, 2], dtype=torch.int32)
     positions = torch.zeros(6, dtype=torch.int64)
@@ -186,6 +188,7 @@ def test_compute_slot_mappings_passes_enabled_mask_on_newer_vllm():
     kwargs = kernel.__getitem__.return_value.call_args.kwargs
     assert kwargs["HAS_SLOT_MAPPING_ENABLED"] is True
     assert kwargs["slot_mapping_enabled"] is enabled
+    assert kwargs["dcp_sharded"] is tables.dcp_sharded
 
 
 def test_init_block_table_layout_tensors_builds_distinct_sizes():
