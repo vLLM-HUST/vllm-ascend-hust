@@ -39,19 +39,14 @@ from vllm_ascend.utils import COMPILATION_PASS_KEY
 
 
 @contextmanager
-def _disable_pytorch_aot_cache_for_npugraph_ex():
-    """Disable PyTorch cache formats that npugraph_ex cannot serialize.
+def _disable_pytorch_aot_cache_for_custom_compiler():
+    """Avoid bundling custom compiler results as PyTorch OutputCode.
 
-    PyTorch 2.13 enables bundled AOTAutograd caching while vLLM performs its
-    precompile pass.  Bundling requires every backend compiler to return an
-    ``OutputCode`` instance.  The torch-npu npugraph_ex backend intentionally
-    returns its own ``_CompiledFxGraph`` callable instead, so attempting to
-    bundle that result raises an assertion before model initialization.
-
-    npugraph_ex already owns its graph cache below.  Keep the workaround scoped
-    to its backend invocation and restore every PyTorch setting afterwards.
-    Older PyTorch versions do not expose all of these settings, hence the
-    feature checks.
+    During precompile, PyTorch 2.13 can enable bundled AOTAutograd caching.
+    The fusion pass returns a GraphModule and npugraph_ex returns its own
+    _CompiledFxGraph. Neither can be serialized as an OutputCode. Scope the
+    settings to these compiler invocations and preserve the backend caches.
+    Older PyTorch versions do not expose all of these settings.
     """
     with ExitStack() as stack:
         dynamo_config = torch._dynamo.config
@@ -95,12 +90,13 @@ def fusion_pass_compile(
 
     decompositions = select_decomp_table()
 
-    compiled_fn = compile_fx(
-        graph=graph,
-        example_inputs=example_inputs,
-        inner_compile=compile_inner,
-        decompositions=decompositions,
-    )
+    with _disable_pytorch_aot_cache_for_custom_compiler():
+        compiled_fn = compile_fx(
+            graph=graph,
+            example_inputs=example_inputs,
+            inner_compile=compile_inner,
+            decompositions=decompositions,
+        )
 
     return compiled_fn, None
 
@@ -267,7 +263,7 @@ def npugraph_ex_compile(
 
         nfx._NpuFxCompiler._get_compiled_gm = patched_get_compiled_gm
         backend = nge.get_npu_backend(compiler_config=config)
-        with _disable_pytorch_aot_cache_for_npugraph_ex():
+        with _disable_pytorch_aot_cache_for_custom_compiler():
             # torch.compile requires the output of the fx graph to be a tuple
             if not graph_returns_tuple(graph):
                 compiled_fn = make_graph_return_tuple(graph, example_inputs, backend)
