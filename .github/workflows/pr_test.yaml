@@ -354,7 +354,7 @@ jobs:
         needs.cpu-ut.result == 'success' &&
         contains(github.event.pull_request.labels.*.name, 'ready-precise')
       }}
-    runs-on: linux-amd64-cpu-8-hk
+    runs-on: ubuntu-24.04
     outputs:
       coverage_paths: ${{ steps.export-paths.outputs.coverage_paths }}
     env:
@@ -481,7 +481,7 @@ jobs:
           contains(github.event.pull_request.labels.*.name, 'ready-all')
         )
       }}
-    runs-on: linux-amd64-cpu-8-hk
+    runs-on: ubuntu-24.04
     container:
       image: quay.io/ascend-ci/vllm-ascend:lint
     outputs:
@@ -674,6 +674,8 @@ jobs:
       }}
     uses: ./.github/workflows/_ensure_csrc_cache.yaml
     with:
+      # PR lookups do not receive OBS writer credentials.
+      hosted_pr_lookup: true
       target_ids: ${{ needs.select-tests.outputs.csrc_cache_target_ids }}
       source_ref: ${{ github.event.pull_request.head.sha }}
       base_ref: ${{ github.base_ref }}
