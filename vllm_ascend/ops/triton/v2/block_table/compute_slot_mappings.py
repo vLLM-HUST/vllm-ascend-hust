@@ -30,6 +30,7 @@ def _compute_slot_mappings_kernel(
     BLOCK_TABLE_WINDOW_SIZE: tl.constexpr,
     slot_mapping_enabled=None,
     HAS_SLOT_MAPPING_ENABLED: tl.constexpr = False,
+    dcp_sharded=None,
 ):
     group_id = tl.program_id(0)
     batch_idx = tl.program_id(1)
@@ -84,6 +85,12 @@ def _compute_slot_mappings_kernel(
             remainder = virtual_block_offsets % CP_INTERLEAVE
             local_offsets = rounds * CP_INTERLEAVE + remainder
             local_positions = virtual_block_indices * kv_block_size + local_offsets
+            # A replicated draft KV group uses full positions on every rank.
+            # Older hosts omit the mask and shard every group.
+            if dcp_sharded is not None:
+                sharded = tl.load(dcp_sharded + group_id) != 0
+                local_positions = tl.where(sharded, local_positions, positions)
+                is_local = ~sharded | is_local
 
         block_indices = local_positions // kernel_block_size
         # Replace the remainder with multiply/subtract to avoid scalar fallback
