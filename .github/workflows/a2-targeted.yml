@@ -1,0 +1,41 @@
+name: A2 targeted regressions
+on:
+  push:
+    branches: [ci/a2-7991-20261221]
+permissions: {}
+jobs:
+  a2:
+    if: github.repository == 'vLLM-HUST/vllm-ascend-hust' && github.actor == 'ShuhaoZhangTony'
+    runs-on: hust-ascend-a2-7991
+    timeout-minutes: 100
+    steps:
+      - name: "PR #79 · 6933a50a · A2 regression subset (CANN 9.1)"
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -e /exchange/ready
+          touch /exchange/start79
+          for i in {1..1440}; do
+            if test -f /exchange/end79; then break; fi
+            sleep 2
+          done
+          test -f /exchange/end79
+          echo "Qwen3-0.6B, Gumbel, slot mapping, sampling and KV offload. Preverified Python sources, image native extensions."
+          awk '/^(kernels|gumbel|sampler|dense|offload) [0-9]+ [0-9]+$/ { print $1, $2, "passed, exit", $3; n++ } END {exit n!=5}' /exchange/summary79
+          grep -qx 0 /exchange/result79
+      - name: "PR #91 · 707dfe2c · A2 regression subset (CANN 9.1)"
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -e /exchange/ready
+          touch /exchange/start91
+          for i in {1..1440}; do
+            if test -f /exchange/end91; then break; fi
+            sleep 2
+          done
+          test -f /exchange/end91
+          echo "Qwen3-0.6B, Gumbel, slot mapping, sampling and KV offload. Preverified Python sources, image native extensions."
+          awk '/^(kernels|gumbel|sampler|dense|offload) [0-9]+ [0-9]+$/ { print $1, $2, "passed, exit", $3; n++ } END {exit n!=5}' /exchange/summary91
+          grep -qx 0 /exchange/result91
