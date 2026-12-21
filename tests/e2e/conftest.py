@@ -1971,7 +1971,12 @@ def qwen3vl_vision_lora_files():
 
 @pytest.fixture(scope="session")
 def qwen2vl_language_lora_files():
-    return snapshot_download(repo_id="vllm-ascend/qwen2vl-flickr-lora-language")
+    # The root adapter is used for inference. Intermediate training checkpoints
+    # include optimizer state and duplicate weights that the test never reads.
+    return snapshot_download(
+        repo_id="vllm-ascend/qwen2vl-flickr-lora-language",
+        ignore_patterns=["checkpoint-*/*"],
+    )
 
 
 @pytest.fixture(scope="session")
