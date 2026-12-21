@@ -89,6 +89,9 @@ def test_compute_slot_mapping_npu_kernel_cp(cp_size: int, cp_rank: int, cp_inter
         "PAD_ID": -1,
         "TRITON_BLOCK_SIZE": 1024,
     }
+    # Older host kernels have no per-group sharding argument.
+    has_dcp_mask = "dcp_sharded" in ref_compute_slot_mappings_kernel.arg_names
+    dcp_sharded = torch.tensor([True, False], dtype=torch.bool, device=device) if has_dcp_mask else None
     ascend_compute_slot_mappings_kernel[grid](
         *kernel_args,
         slot_mappings,
@@ -96,8 +99,11 @@ def test_compute_slot_mapping_npu_kernel_cp(cp_size: int, cp_rank: int, cp_inter
         cp_rank,
         **kernel_kwargs,
         BLOCK_TABLE_WINDOW_SIZE=block_table_window_size,
+        dcp_sharded=dcp_sharded,
     )
     ref_args: tuple[Any, ...] = kernel_args + (torch.ones(num_groups, dtype=torch.bool, device=device),)
+    if has_dcp_mask:
+        ref_args += (dcp_sharded,)
     ref_compute_slot_mappings_kernel[grid](
         *ref_args,
         ref_slot_mappings,
