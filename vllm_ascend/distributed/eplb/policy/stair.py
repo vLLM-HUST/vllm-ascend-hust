@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from heapq import heapify, heappop, heappush
 from multiprocessing.connection import Connection
+from typing import cast
 
 import numpy as np
 import torch
@@ -316,7 +317,8 @@ class StairEplbPolicy(AbstractEplbPolicy):
             raise ValueError("sample_counts must contain one positive integer per bin")
         counts = counts.astype(np.int64, copy=False)
         total_sample_count = int(counts.sum())
-        mean = np.sum(values * counts[:, None], axis=0, dtype=np.float64) / total_sample_count
+        # Reducing axis 0 of the checked 2-D input leaves an expert vector.
+        mean = cast(np.ndarray, np.sum(values * counts[:, None], axis=0, dtype=np.float64) / total_sample_count)
         centered = values - mean
         if total_sample_count == 1:
             variance = np.zeros(values.shape[1], dtype=np.float64)

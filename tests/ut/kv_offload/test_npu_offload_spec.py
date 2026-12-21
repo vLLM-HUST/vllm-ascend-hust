@@ -318,3 +318,50 @@ def test_split_attention_cache_is_zero_copy(
     assert all(ref.mapping is None for ref in canonical.group_data_refs[0])
     assert canonical.tensors[0].tensor.data_ptr() == key.data_ptr()
     assert canonical.tensors[1].tensor.data_ptr() == value.data_ptr()
+
+
+def test_pitched_loads_respect_tensor_boundaries_and_gaps() -> None:
+    import numpy as np
+
+    width = 256 * 1024
+    src = (np.arange(32) + 1) * width
+    dst = (np.arange(32) + 100) * 2 * width
+    sizes = np.full(32, width)
+    src[7:] += width
+    dst[20:] += 4 * width
+
+    runs = cpu_npu_mod._pitched_load_runs(src, dst, sizes, 16)
+    assert [height for _, _, height in runs] == [7, 9, 4, 12]
+    copies = [(src_ptr + i * width, dst_ptr + 2 * i * width) for dst_ptr, src_ptr, n in runs for i in range(n)]
+    assert copies == list(zip(src, dst))
+
+
+def test_pitched_loads_keep_unsupported_layouts_on_batch_path() -> None:
+    import numpy as np
+
+    width = 256 * 1024
+    src = np.arange(32) * width
+    dst = src * 2
+    sizes = np.full(32, width)
+    plan = cpu_npu_mod._pitched_load_runs
+    assert not plan(src, dst, sizes, 0)
+    assert not plan(src, dst, sizes, 7)
+    assert not plan(src[::-1], dst, sizes, 16)
+    assert not plan(src, dst[::-1], sizes, 16)
+    assert not plan(src, src.copy(), sizes, 16)
+    sizes[-1] -= 1
+    assert not plan(src, dst, sizes, 16)
+
+
+def test_pitched_load_failure_drains_stream(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+    from unittest.mock import Mock
+
+    copy = Mock(side_effect=[0, 17])
+    stream = Mock(npu_stream=55)
+    monkeypatch.setitem(sys.modules, "acl", SimpleNamespace(rt=SimpleNamespace(memcpy2d_async=copy)))
+    with pytest.raises(RuntimeError, match="status 17"):
+        cpu_npu_mod._submit_pitched_loads([(11, 22, 8), (33, 44, 4), (55, 66, 8)], stream)
+    assert copy.call_count == 2
+    assert copy.call_args_list[0].args == (11, 524288, 22, 262144, 262144, 8, 1, 55)
+    stream.synchronize.assert_called_once_with()

@@ -9,6 +9,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 
+import numpy as np
 import torch
 from vllm.logger import logger
 from vllm.utils.math_utils import cdiv
@@ -25,9 +26,12 @@ from vllm.v1.kv_offload.base import (
 from vllm.v1.kv_offload.cpu.gpu_worker import compute_sub_block_ptrs
 from vllm.v1.kv_offload.cpu.shared_offload_region import SharedOffloadRegion
 
+from vllm_ascend.device.device_config import get_device_config
+
 # Direction codes shared with csrc/torch_binding.cpp::swap_blocks_batch.
 DIRECTION_H2D = 0
 DIRECTION_D2H = 1
+_SPLIT_PAGE_BYTES = 256 * 1024
 
 
 @dataclass
@@ -60,6 +64,40 @@ def _get_worker_view_factory(
     if create_view is None:
         create_view = mmap_region.create_next_view  # type: ignore[attr-defined]
     return create_view
+
+
+def _pitched_load_runs(
+    src: np.ndarray, dst: np.ndarray, sizes: np.ndarray, rows_per_tensor: int
+) -> list[tuple[int, int, int]]:
+    """Find regular runs in a split K/V layout without crossing tensor boundaries."""
+    # Pinned CPU rows hold one component. Device rows interleave K and V.
+    width = _SPLIT_PAGE_BYTES
+    if not 0 < rows_per_tensor <= 5 * 1024 * 1024 or sizes.size % rows_per_tensor or not np.all(sizes == width):
+        return []
+    breaks = (np.diff(src) != width) | (np.diff(dst) != 2 * width)
+    breaks[rows_per_tensor - 1 :: rows_per_tensor] = True
+    starts = np.flatnonzero(breaks) + 1
+    # Keep the batch path for fragmented loads with little consolidation.
+    if (len(starts) + 1) * 4 > sizes.size:
+        return []
+    edges = np.concatenate(([0], starts, [sizes.size]))
+    return [(int(dst[i]), int(src[i]), int(j - i)) for i, j in zip(edges[:-1], edges[1:])]
+
+
+def _submit_pitched_loads(runs: list[tuple[int, int, int]], stream: torch.npu.Stream) -> None:
+    import acl  # type: ignore[import-not-found, import-untyped]  # CANN runtime on NPU workers.
+
+    width = _SPLIT_PAGE_BYTES
+    # ACL uses 1 for H2D, unlike the custom op's direction enum.
+    try:
+        for dst, src, rows in runs:
+            rc = acl.rt.memcpy2d_async(dst, 2 * width, src, width, width, rows, 1, stream.npu_stream)
+            if rc != 0:
+                raise RuntimeError(f"acl.rt.memcpy2d_async failed with status {rc}")
+    except Exception:
+        # Drain previously submitted rows before propagating a partial failure.
+        stream.synchronize()
+        raise
 
 
 class SingleDirectionNPUOffloadingHandler:
@@ -193,6 +231,16 @@ class SingleDirectionNPUOffloadingHandler:
         assert dst_offset == len(dst_blocks)
         assert op_idx == num_copy_ops
 
+        runs = []
+        if (
+            not self.npu_to_cpu
+            and num_copy_ops >= 2048
+            and len(group_sizes) == 1
+            and get_device_config().prefer_pitched_kv_loads
+            and all(t.is_pinned() for t in self.src_tensors)
+        ):
+            runs = _pitched_load_runs(all_src, all_dst, all_sizes, group_sizes[0])
+
         stream = self._stream_pool.pop() if self._stream_pool else torch.npu.Stream()
         start_event = self._event_pool.pop() if self._event_pool else torch.npu.Event(enable_timing=True)
         end_event = self._event_pool.pop() if self._event_pool else torch.npu.Event(enable_timing=True)
@@ -206,7 +254,9 @@ class SingleDirectionNPUOffloadingHandler:
 
         with torch.npu.stream(stream):
             start_event.record(stream)
-            if num_copy_ops > 0:
+            if runs:
+                _submit_pitched_loads(runs, stream)
+            elif num_copy_ops > 0:
                 torch.ops._C_ascend.swap_blocks_batch(
                     src,
                     dst,
