@@ -72,7 +72,7 @@ def _cpu_block_size(llm: LLM) -> int:
 def _latency_test(
     llm: LLM,
     subscriber: MockSubscriber,
-    require_cpu_speedup: bool,
+    enable_tiering: bool,
 ) -> None:
     sampling_params = SamplingParams(max_tokens=1)
 
@@ -113,6 +113,15 @@ def _latency_test(
         cpu = llm.generate(prompts, sampling_params, use_tqdm=False)[0]
         cpu_hit_time = time.perf_counter() - start_time
         assert cpu.num_cached_tokens == expected_hit
+        if enable_tiering:
+            # Async FS writes pin primary chunks. Drain them before the next
+            # distinct prefix competes for the same CPU space. The connector
+            # reset clears the primary tier but preserves the filesystem.
+            assert llm.reset_prefix_cache(reset_connector=True)
+            restored = llm.generate(prompts, sampling_params, use_tqdm=False)[0]
+            assert restored.num_cached_tokens == expected_hit
+            # Discard promotion events before checking the next cold store.
+            subscriber.get_new_cpu_stored_events()
         if i == num_tests:
             continue
         total_cold_time += cold_time
@@ -127,7 +136,7 @@ def _latency_test(
     print(f"    GPU hit: {total_gpu_hit_time * 1000 / num_tests:.2f}ms")
     print(f"    CPU hit: {total_cpu_hit_time * 1000 / num_tests:.2f}ms")
 
-    if require_cpu_speedup:
+    if not enable_tiering:
         assert num_times_cpu_better_than_cold >= 0.8 * num_tests
 
 
@@ -215,7 +224,7 @@ def test_cpu_offloading(tmp_path, enable_tiering: bool) -> None:
         # secondary tiers. Ascend cannot pin an arbitrary mmap, so only the
         # CPU-only spec has the pinned-memory performance guarantee measured
         # by this assertion. Both specs still execute the same load workload.
-        _latency_test(llm, subscriber, require_cpu_speedup=not enable_tiering)
+        _latency_test(llm, subscriber, enable_tiering=enable_tiering)
         _accuracy_test(llm, subscriber)
     finally:
         subscriber.close()
