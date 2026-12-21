@@ -14,6 +14,7 @@
 
 import inspect
 import os
+from unittest.mock import patch
 
 import vllm_ascend.envs as envs_ascend
 from tests.ut.base import TestBase
@@ -51,6 +52,21 @@ class TestEnvVariables(TestBase):
                         os.environ.pop(var_name, None)
                     else:
                         os.environ[var_name] = original_val
+
+    def test_gdn_qkv_norm_opt_in(self):
+        name = "VLLM_ASCEND_GDN_QKV_NORM"
+        alias = "VLLM_HUST_GDN_QKV_NORM"
+        for settings, expected in [
+            ({}, False),
+            ({alias: "1"}, True),
+            ({name: "1"}, True),
+            ({name: "0", alias: "1"}, False),
+            ({name: "1", alias: "0"}, True),
+            ({name: "yes", alias: "1"}, False),
+            ({alias: "true"}, False),
+        ]:
+            with self.subTest(settings=settings), patch.dict(os.environ, settings, clear=True):
+                self.assertIs(envs_ascend.VLLM_ASCEND_GDN_QKV_NORM, expected)
 
     def test_dir_and_getattr(self):
         self.assertEqual(sorted(envs_ascend.__dir__()), sorted(self.env_vars))
