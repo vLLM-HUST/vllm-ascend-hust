@@ -32,6 +32,7 @@ from vllm.v1.attention.backend import AttentionBackend, AttentionMetadata  # typ
 from vllm.v1.attention.backends.gdn_attn import GDNAttentionMetadata
 from vllm.v1.attention.backends.utils import PAD_SLOT_ID
 
+from vllm_ascend import envs
 from vllm_ascend.ascend_config import get_ascend_config
 from vllm_ascend.attention.utils import (
     maybe_save_kv_layer_to_connector,
@@ -119,10 +120,7 @@ def _rearrange_mixed_qkv(layer, mixed_qkv):
     )
 
 
-_FUSE_GDN_QKV_NORM = (
-    os.environ.get("VLLM_HUST_GDN_QKV_NORM", "0") == "1"
-    and os.environ.get("USE_DEFAULT_FLA_NORM", "0") == "0"
-)
+_FUSE_GDN_QKV_NORM = envs.VLLM_ASCEND_GDN_QKV_NORM and os.environ.get("USE_DEFAULT_FLA_NORM", "0") == "0"
 
 
 class AscendGatedDeltaNetAttention(GatedDeltaNetAttention, HpcModule):
@@ -634,14 +632,10 @@ class AscendGatedDeltaNetAttention(GatedDeltaNetAttention, HpcModule):
         ):
             from vllm_ascend_split_batch.gdn_qkv_norm import unpack_norm
 
-            query_non_spec, key_non_spec, value_non_spec = unpack_norm(
-                mixed_qkv_non_spec
-            )
+            query_non_spec, key_non_spec, value_non_spec = unpack_norm(mixed_qkv_non_spec)
             qk_non_spec_normalized = True
         else:
-            query_non_spec, key_non_spec, value_non_spec = _rearrange_mixed_qkv(
-                self, mixed_qkv_non_spec
-            )
+            query_non_spec, key_non_spec, value_non_spec = _rearrange_mixed_qkv(self, mixed_qkv_non_spec)
 
         # 2. Recurrent attention
         g, beta = DeviceOperator.fused_gdn_gating(self.A_log, a, b, self.dt_bias)
