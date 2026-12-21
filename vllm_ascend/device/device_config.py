@@ -25,6 +25,11 @@ class DeviceConfig:
 
     _device_type: AscendDeviceType
 
+    @property
+    def prefer_pitched_kv_loads(self) -> bool:
+        """Use pitched DMA for large pinned split-KV loads validated on A2."""
+        return self._device_type == AscendDeviceType.A2
+
 
 def _device_type_from_build_info() -> AscendDeviceType:
     from vllm_ascend import _build_info  # type: ignore

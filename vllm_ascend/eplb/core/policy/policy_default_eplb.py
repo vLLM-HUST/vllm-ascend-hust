@@ -14,14 +14,14 @@ class DynamicTable:
     # Size: number of layers * number of GPUs * number of experts per GPU per layer
     # The element at (i, j, k) represents the workload (heat) of the k-th expert on the j-th GPU in the i-th layer
     # For experts that are not available or collected, the value is set to -1
-    workload_table = None
+    workload_table: np.ndarray | None = None
 
     # placement_table:
     # 3D matrix: [layer, gpus, experts_per_gpu_per_layer] -> value: physical expert ID at the corresponding position
     # Size: number of layers * number of GPUs * number of experts per GPU per layer
     # The element at (i, j, k) represents the physical expert ID of the k-th expert on the j-th GPU in the i-th layer
     # For experts that are not available or collected, the value is set to -1
-    placement_table = None
+    placement_table: np.ndarray | None = None
 
 
 class DefaultEplb(EplbPolicy):
@@ -158,8 +158,8 @@ class DefaultEplb(EplbPolicy):
                         index += 1
 
         sorted_indices = np.argsort([t[1] for t in all_weights], kind="stable")[::-1]
-        all_weights = [all_weights[idx] for idx in sorted_indices]
-        for item_id, weight in all_weights:
+        sorted_weights = [all_weights[idx] for idx in sorted_indices]
+        for item_id, weight in sorted_weights:
             min_box_index = -1
             for i in range(card_num):
                 if box_counts[i] < items_per_box or (box_counts[i] == items_per_box and remaining_items > 0):
