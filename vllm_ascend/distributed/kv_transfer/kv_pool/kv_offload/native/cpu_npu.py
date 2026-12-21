@@ -85,7 +85,7 @@ def _pitched_load_runs(
 
 
 def _submit_pitched_loads(runs: list[tuple[int, int, int]], stream: torch.npu.Stream) -> None:
-    import acl
+    import acl  # type: ignore[import-not-found, import-untyped]  # CANN runtime on NPU workers.
 
     width = _SPLIT_PAGE_BYTES
     # ACL uses 1 for H2D, unlike the custom op's direction enum.
