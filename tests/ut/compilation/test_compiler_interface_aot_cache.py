@@ -26,7 +26,11 @@ if _stubbed_nge:
     sys.modules["npugraph_ex._acl_concrete_graph"] = MagicMock()
     sys.modules["npugraph_ex._acl_concrete_graph.static_kernel"] = MagicMock()
 try:
-    from vllm_ascend.compilation.compiler_interface import _disable_pytorch_aot_cache_for_npugraph_ex
+    from vllm_ascend.compilation.compiler_interface import (
+        _disable_pytorch_aot_cache_for_custom_compiler,
+        fusion_pass_compile,
+    )
+    from vllm_ascend.utils import COMPILATION_PASS_KEY
 finally:
     if _stubbed_nge:
         del sys.modules["npugraph_ex._acl_concrete_graph.static_kernel"]
@@ -52,7 +56,7 @@ def test_npugraph_ex_aot_cache_settings_are_scoped():
             enable_autograd_cache=True,
         ),
     ):
-        with _disable_pytorch_aot_cache_for_npugraph_ex():
+        with _disable_pytorch_aot_cache_for_custom_compiler():
             assert dynamo_config.caching_precompile is False
             assert functorch_config.bundled_autograd_cache is False
             assert functorch_config.force_autograd_cache is False
@@ -67,3 +71,23 @@ def test_npugraph_ex_aot_cache_settings_are_scoped():
     assert functorch_config.bundled_autograd_cache == original["bundled_autograd_cache"]
     assert functorch_config.force_autograd_cache == original["force_autograd_cache"]
     assert functorch_config.enable_autograd_cache == original["enable_autograd_cache"]
+
+
+def test_fusion_pass_compiles_under_bundled_autograd_cache():
+    graph = torch.fx.symbolic_trace(lambda x: (x.sin() + 1,))
+    x = torch.randn(4)
+    config = torch._functorch.config
+
+    def run_pass(gm):
+        assert config.bundled_autograd_cache is False
+        return gm
+
+    with (
+        torch._dynamo.config.patch(caching_precompile=True),
+        config.patch(bundled_autograd_cache=True, force_autograd_cache=True, enable_autograd_cache=True),
+    ):
+        compiled, handle = fusion_pass_compile(graph, [x], {COMPILATION_PASS_KEY: run_pass}, MagicMock())
+        assert config.bundled_autograd_cache is True
+        assert torch._dynamo.config.caching_precompile is True
+        assert handle is None
+        torch.testing.assert_close(compiled(x), (x.sin() + 1,))
