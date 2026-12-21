@@ -1,0 +1,68 @@
+[
+  {
+    "log": "poolcheck.log",
+    "summary": "4 skipped in 0.07s",
+    "skipped": 4,
+    "test": "tests/e2e/pull_request/one_card/pooling/test_embedding.py"
+  },
+  {
+    "log": "embed4.log",
+    "summary": "1 passed in 181.54s (0:03:01)",
+    "passed": 1,
+    "test": "tests/e2e/pull_request/one_card/pooling/test_qwen3_embedding_mrv2.py"
+  },
+  {
+    "log": "test_cpu_weight_offload.log",
+    "summary": "3 passed in 626.40s (0:10:26)",
+    "passed": 3,
+    "test": "tests/e2e/pull_request/one_card/test_cpu_weight_offload.py"
+  },
+  {
+    "log": "test_ec_cpu_offload.log",
+    "summary": "1 passed in 156.13s (0:02:36)",
+    "passed": 1,
+    "test": "tests/e2e/pull_request/one_card/test_ec_cpu_offload.py"
+  },
+  {
+    "log": "test_gdn_stable_argsort.log",
+    "summary": "41 passed in 56.75s",
+    "passed": 41,
+    "test": "tests/e2e/pull_request/one_card/test_gdn_stable_argsort.py"
+  },
+  {
+    "log": "test_glm5next_pooled_cache_write.log",
+    "summary": "11 passed in 46.10s",
+    "passed": 11,
+    "test": "tests/e2e/pull_request/one_card/test_glm5next_pooled_cache_write.py"
+  },
+  {
+    "log": "test_mla_fp8_decode_layout_a5.log",
+    "summary": "53 skipped in 3.67s",
+    "skipped": 53,
+    "test": "tests/e2e/pull_request/one_card/test_mla_fp8_decode_layout_a5.py"
+  },
+  {
+    "log": "test_mla_precision.log",
+    "summary": "11 passed in 55.82s",
+    "passed": 11,
+    "test": "tests/e2e/pull_request/one_card/test_mla_precision.py"
+  },
+  {
+    "log": "test_model_runner_v1_with_device.log",
+    "summary": "39 passed in 34.63s",
+    "passed": 39,
+    "test": "tests/e2e/pull_request/one_card/test_model_runner_v1_with_device.py"
+  },
+  {
+    "log": "test_qwen3_0_6b.log",
+    "summary": "1 passed in 170.15s (0:02:50)",
+    "passed": 1,
+    "test": "tests/e2e/pull_request/one_card/test_qwen3_0_6b.py"
+  },
+  {
+    "log": "test_qwen3_8b_w8a8.log",
+    "summary": "1 passed in 411.97s (0:06:51)",
+    "passed": 1,
+    "test": "tests/e2e/pull_request/one_card/test_qwen3_8b_w8a8.py"
+  }
+]

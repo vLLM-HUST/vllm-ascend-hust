@@ -1,0 +1,530 @@
+[
+  {
+    "pr": 79,
+    "id": 156762799583,
+    "name": "run-selected-tests-upstream (vllm@c4df37d) / e2e-upstream_pr (0, 9.2.0_20260928212200-910b-ubuntu22.04-py3.12, 1)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762799583",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762799881,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a2-1 card-(part 2-7)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762799881",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762799934,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a2-1 card-(part 1-7)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762799934",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762799946,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a2-1 card-(part 4-7)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762799946",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762799955,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / 310p-1 card-(part 2-2)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762799955",
+    "labels": [
+      "linux-aarch64-310p-1"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762799973,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a2-1 card-(part 7-7)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762799973",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800003,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / 310p-2 card-(part 1-1)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800003",
+    "labels": [
+      "linux-aarch64-310p-2"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800016,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / 310p-4 card-(part 1-1)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800016",
+    "labels": [
+      "linux-aarch64-310p-4"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800047,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-2 card-(part 5-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800047",
+    "labels": [
+      "linux-aarch64-a3-800i-2"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800064,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-2 card-(part 2-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800064",
+    "labels": [
+      "linux-aarch64-a3-800i-2"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800070,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-2 card-(part 1-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800070",
+    "labels": [
+      "linux-aarch64-a3-800i-2"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800074,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a2-1 card-(part 5-7)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800074",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800106,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a2-1 card-(part 6-7)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800106",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800126,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / 310p-1 card-(part 1-2)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800126",
+    "labels": [
+      "linux-aarch64-310p-1"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800147,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a2-1 card-(part 3-7)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800147",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800178,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-4 card-(part 4-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800178",
+    "labels": [
+      "linux-aarch64-a3-800i-4"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800215,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-4 card-(part 1-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800215",
+    "labels": [
+      "linux-aarch64-a3-800i-4"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800218,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-4 card-(part 5-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800218",
+    "labels": [
+      "linux-aarch64-a3-800i-4"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800262,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-2 card-(part 4-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800262",
+    "labels": [
+      "linux-aarch64-a3-800i-2"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800324,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-2 card-(part 3-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800324",
+    "labels": [
+      "linux-aarch64-a3-800i-2"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800348,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-4 card-(part 2-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800348",
+    "labels": [
+      "linux-aarch64-a3-800i-4"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 79,
+    "id": 156762800435,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-4 card-(part 3-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792195867/job/156762800435",
+    "labels": [
+      "linux-aarch64-a3-800i-4"
+    ],
+    "head_sha": "11ebbe6374de542756d1764ffa64f70eb7e4ecae",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006510,
+    "name": "run-selected-tests-upstream (vllm@c4df37d) / e2e-upstream_pr (0, 9.2.0_20260928212200-910b-ubuntu22.04-py3.12, 1)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006510",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "interrupted during install",
+    "conclusion": "failure"
+  },
+  {
+    "pr": 91,
+    "id": 156762006605,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / 310p-1 card-(part 1-2)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006605",
+    "labels": [
+      "linux-aarch64-310p-1"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006608,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a2-1 card-(part 6-7)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006608",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006620,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a2-1 card-(part 3-7)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006620",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006621,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a2-1 card-(part 2-7)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006621",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006629,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-4 card-(part 1-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006629",
+    "labels": [
+      "linux-aarch64-a3-800i-4"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006656,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a2-1 card-(part 1-7)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006656",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006660,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a2-1 card-(part 4-7)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006660",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006666,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / 310p-4 card-(part 1-1)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006666",
+    "labels": [
+      "linux-aarch64-310p-4"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006673,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-2 card-(part 4-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006673",
+    "labels": [
+      "linux-aarch64-a3-800i-2"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006679,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-4 card-(part 2-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006679",
+    "labels": [
+      "linux-aarch64-a3-800i-4"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006681,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-2 card-(part 3-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006681",
+    "labels": [
+      "linux-aarch64-a3-800i-2"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006702,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a2-1 card-(part 5-7)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006702",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006704,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / 310p-2 card-(part 1-1)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006704",
+    "labels": [
+      "linux-aarch64-310p-2"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006711,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-4 card-(part 3-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006711",
+    "labels": [
+      "linux-aarch64-a3-800i-4"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006746,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-2 card-(part 5-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006746",
+    "labels": [
+      "linux-aarch64-a3-800i-2"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006754,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a2-1 card-(part 7-7)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006754",
+    "labels": [
+      "linux-aarch64-a2b3-1"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "interrupted during install",
+    "conclusion": "failure"
+  },
+  {
+    "pr": 91,
+    "id": 156762006763,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-4 card-(part 4-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006763",
+    "labels": [
+      "linux-aarch64-a3-800i-4"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006770,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-2 card-(part 1-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006770",
+    "labels": [
+      "linux-aarch64-a3-800i-2"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006784,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-4 card-(part 5-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006784",
+    "labels": [
+      "linux-aarch64-a3-800i-4"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006817,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / a3-2 card-(part 2-5)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006817",
+    "labels": [
+      "linux-aarch64-a3-800i-2"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  },
+  {
+    "pr": 91,
+    "id": 156762006860,
+    "name": "run-selected-tests (vllm@c4df37dfcc7f72ca41cd43801a468526ecf99a2b) / 310p-1 card-(part 2-2)",
+    "html_url": "https://github.com/vLLM-HUST/vllm-ascend-hust/actions/runs/50792215558/job/156762006860",
+    "labels": [
+      "linux-aarch64-310p-1"
+    ],
+    "head_sha": "9b9cbccac855edb0a43fd3b1a9776bcada3a50f1",
+    "before_shutdown": "queued",
+    "conclusion": "cancelled"
+  }
+]

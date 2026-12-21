@@ -1,0 +1,9 @@
+{
+  "Qwen/Qwen3-8B": "/opt/ascend-ci/models/Qwen3-8B",
+  "deepseek-ai/dspark_qwen3_8b_block7": "/opt/ascend-ci/dspark/dspark_qwen3_8b_block7",
+  "Qwen/Qwen2-VL-2B-Instruct": "/opt/ascend-ci/models/Qwen2-VL-2B-Instruct",
+  "Qwen/Qwen2.5-VL-3B-Instruct": "/opt/ascend-ci/models/Qwen2.5-VL-3B-Instruct",
+  "Qwen/Qwen3-Reranker-0.6B": "/opt/ascend-ci/models/Qwen3-Reranker-0.6B",
+  "Qwen/Qwen3-VL-4B-Instruct": "/opt/ascend-ci/models/Qwen3-VL-4B-Instruct",
+  "Qwen/Qwen3-0.6B": "/opt/ascend-ci/qwen06"
+}

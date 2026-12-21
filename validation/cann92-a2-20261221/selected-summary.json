@@ -1,0 +1,73 @@
+[
+  {
+    "file": "test_device_metadata",
+    "status": "4 passed, 17 warnings in 4.52s",
+    "passed": 4
+  },
+  {
+    "file": "test_ec_mooncake_fallback",
+    "status": "1 passed, 17 warnings in 27.68s",
+    "passed": 1
+  },
+  {
+    "file": "test_eplb_map_to_physical_npu",
+    "status": "1 passed, 17 warnings in 9.56s",
+    "passed": 1
+  },
+  {
+    "file": "test_gdn_layerwise_kv",
+    "status": "1 passed, 18 warnings in 26.90s",
+    "passed": 1
+  },
+  {
+    "file": "test_gdn_stable_argsort",
+    "status": "41 passed, 17 warnings in 55.11s",
+    "passed": 41
+  },
+  {
+    "file": "test_glm5next_pooled_cache_write",
+    "status": "11 passed, 17 warnings in 46.19s",
+    "passed": 11
+  },
+  {
+    "file": "test_gumbel_sampling",
+    "status": "40 passed, 18 warnings in 117.87s (0:01:57)",
+    "passed": 40
+  },
+  {
+    "file": "test_linear_quantization",
+    "status": "5 passed, 17 warnings in 4.91s",
+    "passed": 5
+  },
+  {
+    "file": "test_minimax_qknorm_rope_cache",
+    "status": "73 passed, 6 skipped, 18 warnings in 95.07s (0:01:35)",
+    "passed": 73,
+    "skipped": 6
+  },
+  {
+    "file": "test_mla_fp8_decode_layout_a5",
+    "status": "53 skipped, 17 warnings in 3.62s",
+    "skipped": 53
+  },
+  {
+    "file": "test_model_runner_v1_with_device",
+    "status": "39 passed, 17 warnings in 38.53s",
+    "passed": 39
+  },
+  {
+    "file": "test_norm_quant_fusion",
+    "status": "4 passed, 20 warnings in 7.67s",
+    "passed": 4
+  },
+  {
+    "file": "test_npu_device_synchronize",
+    "status": "2 passed, 17 warnings in 5.55s",
+    "passed": 2
+  },
+  {
+    "file": "test_turboquant_finalize",
+    "status": "8 passed, 18 warnings in 8.21s",
+    "passed": 8
+  }
+]
