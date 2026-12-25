@@ -110,7 +110,7 @@ def test_hit_returns_exact_bytes_without_native(runtime):
         "malformed",
     ],
 )
-def test_incompatible_replays_profile_once(runtime, change):
+def test_incompatible_replays_profile_once(runtime, change, monkeypatch):
     capacity, worker, options = runtime
     cfg = worker.vllm_config
     if change == "budget":
@@ -124,7 +124,7 @@ def test_incompatible_replays_profile_once(runtime, change):
     elif change == "initial":
         worker.init_snapshot.free_memory -= GIB
     elif change == "version":
-        sys.modules["vllm"].__version__ = "0.31.0"
+        monkeypatch.setattr(sys.modules["vllm"], "__version__", "0.31.0")
     elif change == "deployment":
         options["deployment_sha256"] = "b" * 64
     elif change == "cache":
