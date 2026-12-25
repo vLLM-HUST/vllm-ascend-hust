@@ -78,3 +78,16 @@ def test_capacity():
     worker.cache_config.kv_cache_memory_bytes = 42
     assert determine(worker) == 42
     assert events == ["native", 42, "native"]
+
+
+def test_falsy_callable_cannot_replace_provider():
+    class Provider:
+        def __bool__(self):
+            return False
+
+        def __call__(self, worker):
+            return 21
+
+    hooks.register_startup_hook("owner", capacity=lambda w: 31)
+    with pytest.raises(ValueError, match="Multiple"):
+        hooks.register_startup_hook("other", priority=-100, capacity=Provider())

@@ -37,7 +37,7 @@ def register_startup_hook(
         if _hooks[name] != hook:
             raise ValueError(f"Conflicting startup plugin: {name}")
         return
-    if capacity and any(h.capacity is not None for h in _hooks.values()):
+    if capacity is not None and any(h.capacity is not None for h in _hooks.values()):
         raise ValueError("Multiple KV capacity providers")
     _hooks[name] = hook
 
