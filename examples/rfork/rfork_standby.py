@@ -26,15 +26,31 @@ class RForkStandbyWorker(NPUWorker):
             or config.speculative_config is not None
         ):
             raise ValueError("RFork standby requires single-rank eager RFork without speculative decoding")
-        options = config.load_config.model_loader_extra_config["rfork_standby"]
+        options = dict(config.load_config.model_loader_extra_config["rfork_standby"])
+        self.capacity = options.pop("capacity", None)
+        preheat_enabled = options.pop("preheat", False)
+        if type(preheat_enabled) is not bool:
+            raise ValueError("preheat must be a boolean")
         job_id = submission_id()
 
         def record(event: str) -> None:
             data = dict(event=event, job_id=job_id, pid=os.getpid(), mono=time.monotonic(), wall=time.time())
             logger.info("RFork standby %s", json.dumps(data))
 
+        if preheat_enabled:
+            from rfork_preheat import preheat
+
+            preheat(self)
+            logger.info("RFork preheat complete")
         record("enter")
         wait_for_activation(job_id, **options)
         record("resume")
         super().load_model()
         record("loaded")
+
+    def determine_available_memory(self) -> int:
+        if self.capacity is None:
+            return super().determine_available_memory()
+        from rfork_capacity import determine
+
+        return determine(self, submission_id(), self.capacity, super().determine_available_memory)
