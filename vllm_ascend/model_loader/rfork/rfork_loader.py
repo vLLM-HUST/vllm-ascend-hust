@@ -431,10 +431,17 @@ def _is_dynamic_eplb_enabled(vllm_config: VllmConfig) -> bool:
 def _rfork_skip_unquantized_moe_post_load_processing(model: Module):
     """Suppress unquantized MoE post-load processing; dense layers still run theirs."""
 
+    # Dense models have no expert hooks to suppress. Older runtimes may
+    # provide AscendMoERunner without the separate routed_experts module.
+    methods = list(_iter_ascend_moe_quant_methods(model))
+    if not methods:
+        yield
+        return
+
     from vllm_ascend.ops.fused_moe.routed_experts import AscendUnquantizedFusedMoEMethod
 
     restored_methods: list[tuple[Any, object]] = []
-    for quant_method in _iter_ascend_moe_quant_methods(model):
+    for quant_method in methods:
         if not isinstance(quant_method, AscendUnquantizedFusedMoEMethod):
             continue
 

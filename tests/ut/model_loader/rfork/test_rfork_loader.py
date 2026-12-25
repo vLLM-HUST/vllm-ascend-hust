@@ -14,6 +14,7 @@
 # limitations under the License.
 #
 
+import sys
 from contextlib import nullcontext
 from functools import wraps
 from types import SimpleNamespace
@@ -1070,6 +1071,13 @@ def test_rfork_pre_transfer_weight_processing_unwraps_and_restores_quant_methods
         assert quant_method.process_weights_after_loading is original_process_weights
         raise RuntimeError("boom")
     assert quant_method.process_weights_after_loading is wrapped_process_weights
+
+
+def test_dense_post_load_does_not_require_routed_experts(monkeypatch):
+    monkeypatch.setitem(sys.modules, "vllm_ascend.ops.fused_moe.routed_experts", None)
+    model = torch.nn.Linear(2, 2)
+    with _rfork_skip_unquantized_moe_post_load_processing(model):
+        assert model.weight.shape == (2, 2)
 
 
 def test_rfork_skips_only_unquantized_moe_post_load_processing(monkeypatch):
