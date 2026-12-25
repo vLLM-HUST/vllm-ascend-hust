@@ -1074,6 +1074,10 @@ def test_rfork_pre_transfer_weight_processing_unwraps_and_restores_quant_methods
 
 
 def test_dense_post_load_does_not_require_routed_experts(monkeypatch):
+    # Simulate a runtime with a runner but no split expert module, even
+    # when this is the first test to import the MoE implementation.
+    runner_module = SimpleNamespace(AscendMoERunner=type("FakeRunner", (), {}))
+    monkeypatch.setitem(sys.modules, "vllm_ascend.ops.fused_moe.fused_moe", runner_module)
     monkeypatch.setitem(sys.modules, "vllm_ascend.ops.fused_moe.routed_experts", None)
     model = torch.nn.Linear(2, 2)
     with _rfork_skip_unquantized_moe_post_load_processing(model):
