@@ -59,7 +59,7 @@ def test_invalid_capacity(proposal):
 
 def test_capacity():
     worker = SimpleNamespace(cache_config=SimpleNamespace(kv_cache_memory_bytes=None), requested_memory=100)
-    events = []
+    events: list[str | int] = []
 
     @hooks.with_capacity_hooks
     def determine(w):
