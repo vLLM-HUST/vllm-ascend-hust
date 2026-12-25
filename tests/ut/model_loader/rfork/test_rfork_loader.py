@@ -14,6 +14,7 @@
 # limitations under the License.
 #
 
+import sys
 from contextlib import nullcontext
 from functools import wraps
 from types import SimpleNamespace
@@ -38,6 +39,12 @@ from vllm_ascend.model_loader.rfork.types import (
     RForkFallbackCleanupResult,
     RForkSeedServiceStartResult,
 )
+
+
+def _stub_runner(monkeypatch, runner):
+    # These unit tests replace torch.npu. Importing hardware kernels after
+    # that replacement depends on unrelated tests having loaded them first.
+    monkeypatch.setitem(sys.modules, "vllm_ascend.ops.fused_moe.fused_moe", SimpleNamespace(AscendMoERunner=runner))
 
 
 class DummyLoadConfig:
@@ -377,6 +384,7 @@ def test_rfork_draft_load_passes_target_registered_blocks_to_session(monkeypatch
 
 @pytest.mark.parametrize("processed_layout", [False, True])
 def test_rfork_acquires_seed_after_model_preparation(monkeypatch, processed_layout):
+    _stub_runner(monkeypatch, type("FakeRunner", (), {}))
     load_config = DummyLoadConfig({"model_url": "model", "model_deploy_strategy_name": "strategy"})
     loader = RForkModelLoader(load_config)
     model_config = SimpleNamespace(
@@ -451,6 +459,7 @@ def test_rfork_acquires_seed_after_model_preparation(monkeypatch, processed_layo
 def test_rfork_model_preparation_failure_does_not_acquire_seed(monkeypatch, failure_stage):
     import vllm.model_executor.model_loader as model_loader
 
+    _stub_runner(monkeypatch, type("FakeRunner", (), {}))
     load_config = DummyLoadConfig({"model_url": "model", "model_deploy_strategy_name": "strategy"})
     loader = RForkModelLoader(load_config)
     model_config = SimpleNamespace(
@@ -1032,8 +1041,6 @@ def test_reset_process_global_model_state_is_safe_when_attrs_missing():
 
 
 def test_rfork_pre_transfer_weight_processing_unwraps_and_restores_quant_methods(monkeypatch):
-    import vllm_ascend.ops.fused_moe.fused_moe as fused_moe_module
-
     class _FakeAscendMoERunner:
         def __init__(self, quant_method):
             self._quant_method = quant_method
@@ -1057,7 +1064,7 @@ def test_rfork_pre_transfer_weight_processing_unwraps_and_restores_quant_methods
             return iter([self, fused_moe_layer, other_layer])
 
     fake_module = _FakeModule()
-    monkeypatch.setattr(fused_moe_module, "AscendMoERunner", _FakeAscendMoERunner)
+    _stub_runner(monkeypatch, _FakeAscendMoERunner)
 
     with _rfork_pre_transfer_weight_processing(fake_module):
         assert quant_method.process_weights_after_loading is original_process_weights
@@ -1072,10 +1079,17 @@ def test_rfork_pre_transfer_weight_processing_unwraps_and_restores_quant_methods
     assert quant_method.process_weights_after_loading is wrapped_process_weights
 
 
-def test_rfork_skips_only_unquantized_moe_post_load_processing(monkeypatch):
-    import vllm_ascend.ops.fused_moe.fused_moe as fused_moe_module
-    import vllm_ascend.ops.fused_moe.routed_experts as routed_experts_module
+def test_dense_post_load_does_not_require_routed_experts(monkeypatch):
+    # Simulate a runtime with a runner but no split expert module, even
+    # when this is the first test to import the MoE implementation.
+    _stub_runner(monkeypatch, type("FakeRunner", (), {}))
+    monkeypatch.setitem(sys.modules, "vllm_ascend.ops.fused_moe.routed_experts", None)
+    model = torch.nn.Linear(2, 2)
+    with _rfork_skip_unquantized_moe_post_load_processing(model):
+        assert model.weight.shape == (2, 2)
 
+
+def test_rfork_skips_only_unquantized_moe_post_load_processing(monkeypatch):
     class _FakeAscendUnquantizedFusedMoEMethod:
         def __init__(self, process_weights_after_loading):
             self.process_weights_after_loading = process_weights_after_loading
@@ -1109,12 +1123,12 @@ def test_rfork_skips_only_unquantized_moe_post_load_processing(monkeypatch):
                 ]
             )
 
-    monkeypatch.setattr(
-        routed_experts_module,
-        "AscendUnquantizedFusedMoEMethod",
-        _FakeAscendUnquantizedFusedMoEMethod,
+    monkeypatch.setitem(
+        sys.modules,
+        "vllm_ascend.ops.fused_moe.routed_experts",
+        SimpleNamespace(AscendUnquantizedFusedMoEMethod=_FakeAscendUnquantizedFusedMoEMethod),
     )
-    monkeypatch.setattr(fused_moe_module, "AscendMoERunner", _FakeAscendMoERunner)
+    _stub_runner(monkeypatch, _FakeAscendMoERunner)
 
     with _rfork_skip_unquantized_moe_post_load_processing(_FakeModule()):
         assert unquantized_method.process_weights_after_loading() is None
@@ -1126,3 +1140,17 @@ def test_rfork_skips_only_unquantized_moe_post_load_processing(monkeypatch):
     with pytest.raises(RuntimeError, match="boom"), _rfork_skip_unquantized_moe_post_load_processing(_FakeModule()):
         raise RuntimeError("boom")
     assert unquantized_method.process_weights_after_loading is unquantized_process
+
+
+def test_expert_method_still_requires_routed_experts(monkeypatch):
+    class FakeRunner:
+        _quant_method = object()
+
+    _stub_runner(monkeypatch, FakeRunner)
+    monkeypatch.setitem(sys.modules, "vllm_ascend.ops.fused_moe.routed_experts", None)
+    model = SimpleNamespace(modules=lambda: iter([FakeRunner()]))
+    with (
+        pytest.raises(ModuleNotFoundError, match="routed_experts"),
+        _rfork_skip_unquantized_moe_post_load_processing(model),
+    ):
+        pytest.fail("expert post-load must not be silently skipped")
