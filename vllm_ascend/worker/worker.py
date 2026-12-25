@@ -112,6 +112,7 @@ from vllm_ascend.utils import (
     register_device_print,
     setup_ascend_local_comm_res,
 )
+from vllm_ascend.worker import startup_hooks
 from vllm_ascend.worker.model_runner_v1 import NPUModelRunner
 
 torch._dynamo.trace_rules.clear_lru_cache()  # noqa: E402
@@ -614,6 +615,7 @@ class NPUWorker(WorkerBase):
         return num_blocks * sum(spec.page_size_bytes for spec in plan.logical_cache_spec.values())
 
     @torch.inference_mode()
+    @startup_hooks.with_capacity_hooks
     def determine_available_memory(self) -> int:
         """Profiles the peak memory usage of the model to determine how much
         memory can be used for KV cache without OOMs.
@@ -894,6 +896,7 @@ class NPUWorker(WorkerBase):
         )
         return output
 
+    @startup_hooks.with_model_hooks
     def load_model(self) -> None:
         if self.vllm_config.model_config.enable_sleep_mode:
             allocator = CaMemAllocator.get_instance()
