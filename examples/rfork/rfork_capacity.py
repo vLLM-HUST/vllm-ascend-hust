@@ -4,7 +4,6 @@
 
 import hashlib
 import json
-import re
 import socket
 from collections.abc import Callable
 
@@ -26,7 +25,9 @@ def _snapshot(worker, deployment: str) -> dict:
     model, cache, scheduler = config.model_config, config.cache_config, config.scheduler_config
     text = model.hf_text_config
     if (
-        not re.fullmatch("[a-f0-9]{64}", deployment)
+        not isinstance(deployment, str)
+        or len(deployment) != 64
+        or any(c not in "0123456789abcdef" for c in deployment)
         or not vllm.__version__.startswith("0.23.")
         or cache.kv_cache_memory_bytes is not None
         or cache.num_gpu_blocks_override is not None

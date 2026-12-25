@@ -112,7 +112,7 @@ manifest. Hash its bytes with SHA-256. Recalibrate on any deployment change.
    and logs `RFork capacity {"profile":...,"sha256":...}` after profiling.
    Check the final KV token count, outputs and memory headroom on this run.
 2. From that successful job's trusted log, save the complete JSON after
-   `RFork capacity ` as `observation.json`. Drain and release B. On the same
+   `RFork capacity` as `observation.json`. Drain and release B. On the same
    dedicated device, use a new job ID and supply that record as shown below.
    The checksum detects corruption. It cannot authenticate an untrusted input.
 3. Verify `RFork capacity hit bytes=` and the original KV token count. A miss
