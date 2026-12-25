@@ -1041,7 +1041,6 @@ def test_reset_process_global_model_state_is_safe_when_attrs_missing():
 
 
 def test_rfork_pre_transfer_weight_processing_unwraps_and_restores_quant_methods(monkeypatch):
-
     class _FakeAscendMoERunner:
         def __init__(self, quant_method):
             self._quant_method = quant_method
@@ -1091,7 +1090,6 @@ def test_dense_post_load_does_not_require_routed_experts(monkeypatch):
 
 
 def test_rfork_skips_only_unquantized_moe_post_load_processing(monkeypatch):
-
     class _FakeAscendUnquantizedFusedMoEMethod:
         def __init__(self, process_weights_after_loading):
             self.process_weights_after_loading = process_weights_after_loading
