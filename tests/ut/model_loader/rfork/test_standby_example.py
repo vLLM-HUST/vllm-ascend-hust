@@ -130,3 +130,39 @@ def test_timeout_does_not_release(monkeypatch, worker):
     instance.load_model()
     assert response.call_count == 2
     native.assert_called_once_with()
+
+
+@pytest.mark.parametrize("warm_ops", [True, False])
+@pytest.mark.parametrize("replay", [True, False])
+def test_options_are_independent(monkeypatch, worker, warm_ops, replay):
+    instance, load = worker
+    options = dict(OPTIONS, preheat=warm_ops)
+    if replay:
+        options["capacity"] = {"deployment_sha256": "a" * 64}
+    instance.vllm_config.load_config.model_loader_extra_config["rfork_standby"] = options
+    events = []
+    parent = type(instance).__base__
+    monkeypatch.setattr(parent, "determine_available_memory", lambda _: 11, raising=False)
+    _stub(monkeypatch, "rfork_preheat", preheat=lambda _: events.append("warmup"))
+    _stub(monkeypatch, "rfork_capacity", determine=lambda w, job, cfg, native: native() + 1)
+
+    def check_release(url, timeout):
+        events.append("release")
+        return status("starting")
+
+    monkeypatch.setattr(activation, "_read_status", check_release)
+    load.side_effect = lambda: events.append("load")
+    instance.load_model()
+    assert events == (["warmup"] if warm_ops else []) + ["release", "load"]
+    assert instance.determine_available_memory() == (12 if replay else 11)
+    assert options["preheat"] is warm_ops
+    assert ("capacity" in options) is replay
+
+
+def test_bad_preheat_never_releases_model(monkeypatch, worker):
+    instance, load = worker
+    instance.vllm_config.load_config.model_loader_extra_config["rfork_standby"] = dict(OPTIONS, preheat=True)
+    _stub(monkeypatch, "rfork_preheat", preheat=Mock(side_effect=ValueError("unsupported")))
+    with pytest.raises(ValueError, match="unsupported"):
+        instance.load_model()
+    load.assert_not_called()

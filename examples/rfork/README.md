@@ -82,3 +82,79 @@ invalid state, missing metadata or expiry fail the job. Reconcile the failed
 job and release its reservation before resubmitting with a fresh ID. Keep
 the source available and size the engine startup timeout for this wait.
 This example has no persistent warm pool or automatic replenishment.
+
+## Optional startup optimizations
+
+Both options are off by default. They apply only to the example worker on B.
+Keep the standard RFork arguments and add the following fields inside
+`rfork_standby` in B's existing `--model-loader-extra-config`. Copy all four
+Python files (standby, activation, capacity and preheat) to the same import
+directory on the worker. No engine installation step registers these files.
+
+| Desired behavior | `preheat` | `capacity` |
+| --- | --- | --- |
+| Normal standby | omitted | omitted |
+| Native calibration | omitted | object with `deployment_sha256` |
+| Only preheat operators | `true` | omitted |
+| Only reuse a measurement | omitted | object with `deployment_sha256` and `profile` |
+| Both | `true` | object with `deployment_sha256` and `profile` |
+
+### Calibrate and reuse on one dedicated NPU
+
+Use a trusted, immutable deployment manifest. Include the actual model and
+image digests, engine and example revisions, device allocation identity,
+driver/runtime, effective model and scheduler configuration, and all relevant
+memory settings. Keep trial IDs and the two option values out of this stable
+manifest. Hash its bytes with SHA-256. Recalibrate on any deployment change.
+
+1. Set `capacity` to an object with just `deployment_sha256` (64 lowercase
+   hexadecimal digits). Activate B normally. The worker calls its parent once
+   and logs `RFork capacity {"profile":...,"sha256":...}` after profiling.
+   Check the final KV token count, outputs and memory headroom on this run.
+2. From that successful job's trusted log, save the complete JSON after
+   `RFork capacity ` as `observation.json`. Drain and release B. On the same
+   dedicated device, use a new job ID and supply that record as shown below.
+   The checksum detects corruption. It cannot authenticate an untrusted input.
+3. Verify `RFork capacity hit bytes=` and the original KV token count. A miss
+   runs native profiling once. A native error propagates. Reuse carries only
+   a byte count, never KV contents, tensors, pointers or request state.
+
+For example, use the following in the controller's existing configuration
+renderer. Here `extra` is B's original model-loader configuration dictionary.
+
+```python
+import hashlib
+import json
+from pathlib import Path
+
+standby = extra["rfork_standby"]
+standby["capacity"] = {
+    "deployment_sha256": hashlib.sha256(Path("deployment.json").read_bytes()).hexdigest(),
+    "profile": json.loads(Path("observation.json").read_text()),
+}
+standby["preheat"] = True
+```
+
+The fast path is restricted to the tested vLLM 0.23 series, single-rank eager
+BF16 dense decoders without explicit capacity overrides, sliding windows, LoRA
+or KV transfer. Other versions use the parent worker, preserving newer startup
+plans and budget logic. Native fixed KV bytes alone still run `profile_run`.
+Here a validated hit skips that run, including its compilation side effects.
+The worker checks the deployment, host and device, versions, shape and cache
+settings, exact weights and budget, native memory accounting, free-memory loss
+(up to 256 MiB) and at least 2 GiB extra headroom after the measured reserves.
+A match cannot guarantee safety for new workloads. Validate the largest intended
+batch and sequence lengths separately. Remove `capacity` to restore profiling.
+
+### Preheat before waiting
+
+Set `preheat` to the JSON boolean `true` only for a dense, full-head NeoX
+rotary decoder supported by the native Triton kernels. Metadata alone cannot
+validate custom model implementations. The example primes model architecture
+and tokenizer lookup and runs synthetic penalty, slot mapping and rotary
+operations with independent buffers. It checks their results before logging
+`RFork preheat complete` and entering the wait. Invalid layouts or incorrect
+results fail the opted-in job. Preheat adds lead time and can make demand
+that arrives during preparation wait longer. No request is sent to B before
+activation. Measure the first actual response independently of readiness.
+Remove `preheat` to disable this path without changing capacity behavior.
