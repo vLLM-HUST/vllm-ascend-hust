@@ -5,8 +5,13 @@
 import json
 import os
 import time
-from http.client import HTTPConnection, HTTPSConnection
+from http.client import HTTPConnection, HTTPSConnection, IncompleteRead
 from urllib.parse import urlsplit
+
+_WAIT_SECONDS = 240
+_REQUEST_SECONDS = 2.0
+_POLL_SECONDS = 0.1
+_MAX_STATUS_BYTES = 1024 * 1024
 
 
 def _identifier(value: object) -> str:
@@ -39,9 +44,8 @@ def _read_status(url: str, timeout: float) -> dict:
         response = client.getresponse()
         if response.status != 200:
             raise RuntimeError(f"Controller status returned HTTP {response.status}")
-        limit = 1024 * 1024
-        body = response.read(limit + 1)
-        if len(body) > limit:
+        body = response.read(_MAX_STATUS_BYTES + 1)
+        if len(body) > _MAX_STATUS_BYTES:
             raise ValueError("Oversized controller response")
         return json.loads(body)
     finally:
@@ -53,14 +57,20 @@ def wait_for_activation(job_id: str, *, status_url: str, owner_id: str, replica:
     _identifier(job_id)
     _identifier(owner_id)
     _identifier(replica)
-    deadline = time.monotonic() + 240
+    deadline = time.monotonic() + _WAIT_SECONDS
     cycle = None
     while (remaining := deadline - time.monotonic()) > 0:
-        state = _read_status(status_url, min(remaining, 2.0))
+        try:
+            state = _read_status(status_url, min(remaining, _REQUEST_SECONDS))
+        except (ConnectionError, TimeoutError, IncompleteRead):
+            # A status read may queue behind a reconciliation tick.
+            time.sleep(_POLL_SECONDS)
+            continue
         row = state["owned"][replica]
         current = row["cycle"]
         if (
             state["owner_id"] != owner_id
+            or state["standby_replica"] != replica
             or state["error"] not in (None, "")
             or row["job_id"] != job_id
             or type(current) is not int
@@ -75,5 +85,5 @@ def wait_for_activation(job_id: str, *, status_url: str, owner_id: str, replica:
             return
         if row["phase"] != "standby":
             raise RuntimeError("Controller refused RFork activation")
-        time.sleep(0.1)
+        time.sleep(_POLL_SECONDS)
     raise TimeoutError("Timed out waiting for RFork activation")
