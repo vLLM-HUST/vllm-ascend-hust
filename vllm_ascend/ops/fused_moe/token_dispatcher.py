@@ -20,13 +20,15 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import os
 from abc import ABC, abstractmethod
 from typing import Generic
 
 import torch
 import torch_npu
-from vllm.config import get_current_vllm_config
+from vllm.config import get_current_vllm_config, get_current_vllm_config_or_none
 from vllm.distributed.parallel_state import get_ep_group
+from vllm.triton_utils import HAS_TRITON
 
 from vllm_ascend.ascend_config import get_ascend_config
 from vllm_ascend.ascend_forward_context import get_mc2_tokens_capacity
@@ -49,11 +51,13 @@ from vllm_ascend.ops.fused_moe.dataclass.token_dispatcher import (
     TMoECombineMetadata,
 )
 from vllm_ascend.ops.fused_moe.moe_utils import async_all_to_all, gather_from_sequence_parallel_region
+from vllm_ascend.ops.triton import moe_decode_dispatch
 from vllm_ascend.quantization.quant_type import QuantType
 from vllm_ascend.utils import should_skip_allreduce_across_dp_group
 
 EXPERT_TOKEN_NUMS_TYPE_CUMSUM = 0
 EXPERT_TOKEN_NUMS_TYPE_COUNT = 1
+EXPERT_TOKEN_NUMS_TYPE_SPARSE = 2
 
 
 def _get_expert_token_nums_type(token_dispatch_input: MoETokenDispatchInput) -> int:
@@ -341,6 +345,58 @@ class TokenDispatcherWithAllGather(MoETokenDispatcher[MoEAllGatherCombineMetadat
         self.num_experts_local = (
             num_experts_local.item() if torch.is_tensor(num_experts_local) else int(num_experts_local)
         )
+        self.use_decode_dispatch = self._enable_decode_dispatch()
+
+    def _enable_decode_dispatch(self) -> bool:
+        if (
+            self.top_k != moe_decode_dispatch.TOP_K
+            or self.num_experts_local != moe_decode_dispatch.NUM_EXPERTS
+            or self.num_experts != self.num_experts_local
+            or not HAS_TRITON
+        ):
+            return False
+        config = get_current_vllm_config_or_none()
+        if config is None or config.model_config is None:
+            return False
+        ascend = get_ascend_config()
+        return (
+            ascend.qwen35_moe_decode_dispatch
+            and config.model_config.hf_text_config.model_type == "qwen3_5_moe_text"
+            and config.parallel_config.tensor_parallel_size == 2
+            and not config.parallel_config.enable_expert_parallel
+            and config.lora_config is None
+            and not ascend.eplb_config.dynamic_eplb
+            and not ascend.enable_force_eplb
+            and get_current_hardware_profile().supports(HardwareCapability.MOE_SPARSE_GROUP_LIST)
+        )
+
+    def _can_dispatch_single_row(self, inputs: MoETokenDispatchInput) -> bool:
+        # Any unpadded single-row (1, 2048) activation (decode or a 1-token
+        # chunked-prefill tail) is mathematically bit-exact with
+        # group_list_type=2 because all routed rows share the same activation.
+        # Graph-padded or multi-row batches (x.shape[0] > 1) fall back to dense
+        # npu_moe_init_routing.
+        x, ids, routing = inputs.hidden_states, inputs.topk_ids, inputs.routing
+        return (
+            x.shape == (1, moe_decode_dispatch.HIDDEN_SIZE)
+            and x.dtype == torch.bfloat16
+            and x.device.type == "npu"
+            and x.is_contiguous()
+            and ids.shape == (1, moe_decode_dispatch.TOP_K)
+            and ids.dtype == torch.int32
+            and ids.device == x.device
+            and ids.is_contiguous()
+            and inputs.quant.quant_type == QuantType.NONE
+            and routing.pertoken_scale is None
+            and routing.expert_map is None
+            and routing.log2phy is None
+            and routing.physical_expert_count is None
+            and routing.global_redundant_expert_num == 0
+            and not routing.apply_router_weight_on_input
+            and self.lora_context is None
+            # The optional tracer records a dense per-expert count vector.
+            and not os.environ.get("VLLM_HUST_GMM_ROUTE_TRACE_DIR")
+        )
 
     def token_dispatch(
         self,
@@ -408,20 +464,26 @@ class TokenDispatcherWithAllGather(MoETokenDispatcher[MoEAllGatherCombineMetadat
             first_expert_idx = 0
             last_expert_idx = self.num_experts_local
             global_num_experts = self.num_experts_local
-        sorted_hidden_states, expanded_row_idx, expert_tokens, dynamic_scale = DeviceOperator.npu_moe_init_routing(
-            hidden_states,
-            topk_ids,
-            scale=dynamic_scale,
-            active_num=num_tokens * self.top_k,
-            expert_num=global_num_experts,
-            expert_tokens_num_type=1,
-            expert_tokens_num_flag=True,
-            active_expert_range=[first_expert_idx, last_expert_idx],
-            quant_mode=quant_mode,
-            act_quant_type=act_quant_type,
-        )
-        expert_tokens = expert_tokens.to(torch.int64)
-        group_list_type = 1  # `count` mode
+        if self.use_decode_dispatch and self._can_dispatch_single_row(token_dispatch_input):
+            sorted_hidden_states, expanded_row_idx, expert_tokens = moe_decode_dispatch.moe_decode_dispatch(
+                hidden_states, topk_ids
+            )
+            group_list_type = EXPERT_TOKEN_NUMS_TYPE_SPARSE
+        else:
+            sorted_hidden_states, expanded_row_idx, expert_tokens, dynamic_scale = DeviceOperator.npu_moe_init_routing(
+                hidden_states,
+                topk_ids,
+                scale=dynamic_scale,
+                active_num=num_tokens * self.top_k,
+                expert_num=global_num_experts,
+                expert_tokens_num_type=1,
+                expert_tokens_num_flag=True,
+                active_expert_range=[first_expert_idx, last_expert_idx],
+                quant_mode=quant_mode,
+                act_quant_type=act_quant_type,
+            )
+            expert_tokens = expert_tokens.to(torch.int64)
+            group_list_type = EXPERT_TOKEN_NUMS_TYPE_COUNT
 
         return MoETokenDispatchOutput(
             hidden_states=sorted_hidden_states,
