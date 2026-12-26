@@ -133,6 +133,29 @@ class AscendGatedDeltaNetAttention(GatedDeltaNetAttention, HpcModule):
 
         由 model_loader 的 HpcModule 协议在权重加载后、dynamo 编译/图捕获前调用。
         """
+        try:
+            self._gdn_prefill_fused = bool(get_ascend_config().qwen35_gdn_prefill_fused)
+        except RuntimeError:
+            self._gdn_prefill_fused = False
+        # Resolve VLLM_HUST_GDN_PREFILL_FUSED through AscendConfig. Register the
+        # custom op before graph capture, only for an opted-in model.
+        if self._gdn_prefill_fused:
+            from vllm_ascend.ops.triton.gdn_prefill_fused import strided_z_gated_rmsnorm_supported
+
+        self._gdn_strided_z_norm_ready = bool(
+            self._gdn_prefill_fused
+            and not hasattr(self, "in_proj_qkv")
+            and not getattr(self, "gqa_interleaved_layout", True)
+            and not _MERGE_GDN_INPROJ
+            and not _GDN_UNPACK_FUSED
+            and not is_output_norm_enabled()
+            and hasattr(self, "norm")
+            and strided_z_gated_rmsnorm_supported(
+                self.norm,
+                self.num_v_heads // self.tp_size,
+                self.head_v_dim,
+            )
+        )
         if os.environ.get(_PACK_CONV_ENV) == "1":
             try:
                 _pack_conv_weights(self.conv1d)
@@ -299,6 +322,9 @@ class AscendGatedDeltaNetAttention(GatedDeltaNetAttention, HpcModule):
         3. Output projection
         """
         num_tokens = hidden_states.size(0)
+        strided_z_qkvz: torch.Tensor | None = None
+        strided_z_offset: int = 0
+        use_strided_z_norm = getattr(self, "_gdn_strided_z_norm_ready", False)
         if hasattr(self, "in_proj_qkv"):
             mixed_qkv, _ = self.in_proj_qkv(hidden_states)
             ba, _ = self.in_proj_ba(hidden_states)
@@ -336,6 +362,20 @@ class AscendGatedDeltaNetAttention(GatedDeltaNetAttention, HpcModule):
                     if _GDN_UNPACK_FUSED and not ba_split_by_tp:
                         mixed_qkv, b, a = gdn_unpack(mixed_qkvz, ba, qkv_size, half)
                         z = mixed_qkvz[:, qkv_size:].reshape(num_tokens, -1, self.head_v_dim)
+                    elif (
+                        use_strided_z_norm
+                        and hidden_states.dtype == mixed_qkvz.dtype == torch.bfloat16
+                        and mixed_qkvz.device.type == "npu"
+                        and mixed_qkvz.stride(-1) == 1
+                    ):
+                        # This layout-only epilogue is shared by prefill, mixed and decode.
+                        mixed_qkv = mixed_qkvz[:, :qkv_size]
+                        strided_z_qkvz = mixed_qkvz
+                        strided_z_offset = qkv_size
+                        z = None
+                        b, a = self._split_ba_for_tp(ba)
+                        b = b.contiguous()
+                        a = a.contiguous()
                     else:
                         mixed_qkv, z = mixed_qkvz.split([qkv_size, z_size], dim=-1)
                         z = z.reshape(z.size(0), -1, self.head_v_dim)
@@ -380,7 +420,15 @@ class AscendGatedDeltaNetAttention(GatedDeltaNetAttention, HpcModule):
         # ============================================================
         # Part 3: Output Projection
         # ============================================================
-        if is_output_norm_enabled() and output_norm_fusable(core_attn_out, z, self.norm):
+        if strided_z_qkvz is not None:
+            core_attn_out = torch.ops.vllm.qwen35_gdn_strided_gated_rmsnorm(
+                core_attn_out,
+                strided_z_qkvz,
+                self.norm.weight,
+                strided_z_offset,
+                float(getattr(self.norm, "eps", 1e-6)),
+            )
+        elif is_output_norm_enabled() and output_norm_fusable(core_attn_out, z, self.norm):
             core_attn_out = gdn_output_norm_rearrange(
                 core_attn_out,
                 z,
@@ -606,6 +654,77 @@ class AscendGatedDeltaNetAttention(GatedDeltaNetAttention, HpcModule):
                 ssm_state_indices=non_spec_state_indices_tensor,
             )
             core_attn_out[:num_actual_tokens] = result
+            maybe_save_kv_layer_to_connector("", [])
+            return
+
+        prefill_enabled = getattr(self, "_gdn_prefill_fused", False)
+        if prefill_enabled and attn_metadata.num_prefills:
+            from vllm_ascend.ops.triton.gdn_prefill_fused import (
+                fused_gdn_prefill_preprocess,
+                fused_gdn_prefill_preprocess_supported,
+                fused_ssm_state_gather_clear_cast,
+                fused_ssm_state_scatter_cast,
+            )
+
+        if (
+            prefill_enabled
+            and spec_sequence_masks is None
+            and attn_metadata.num_prefills > 0
+            and attn_metadata.num_decodes == 0
+            and mixed_qkv_non_spec is not None
+            and mixed_qkv_non_spec.device.type == "npu"
+            and mixed_qkv_non_spec.dtype == a.dtype == b.dtype == torch.bfloat16
+            and ssm_state.dtype == torch.float32
+            and get_pcp_group().world_size == 1
+            and ssm_state.is_contiguous()
+            and self.A_log.is_contiguous()
+            and self.dt_bias.is_contiguous()
+            and AscendGatedDeltaNetAttention._probe_fused_chunk()
+            and fused_gdn_prefill_preprocess_supported(
+                self.num_k_heads // self.tp_size,
+                self.num_v_heads // self.tp_size,
+                self.head_k_dim,
+            )
+            and self.head_k_dim == self.head_v_dim == 128
+            and mixed_qkv_non_spec.stride(-1) == a.stride(-1) == b.stride(-1) == 1
+        ):
+            prefill_query_start_loc = attn_metadata.prefill_query_start_loc
+            prefill_state_indices = attn_metadata.prefill_state_indices
+            prefill_has_initial_state = attn_metadata.prefill_has_initial_state
+            assert prefill_query_start_loc is not None
+            assert prefill_state_indices is not None
+            assert prefill_has_initial_state is not None
+
+            q, k, v, g, beta = fused_gdn_prefill_preprocess(
+                mixed_qkv_non_spec,
+                a,
+                b,
+                self.A_log,
+                self.dt_bias,
+                self.num_k_heads // self.tp_size,
+            )
+            has_any_init = getattr(attn_metadata, "prefill_has_any_initial_state", True)
+            initial_state = fused_ssm_state_gather_clear_cast(
+                ssm_state,
+                prefill_state_indices,
+                prefill_has_initial_state,
+                has_any_initial_state=has_any_init,
+            )
+            actual_seq_lengths = getattr(attn_metadata, "prefill_actual_seq_lengths", None)
+            if actual_seq_lengths is None:
+                actual_seq_lengths = torch.diff(prefill_query_start_loc).to(torch.int32)
+            o, last_recurrent_state = torch_npu.npu_chunk_gated_delta_rule(
+                q,
+                k,
+                v,
+                beta=beta,
+                initial_state=initial_state,
+                actual_seq_lengths=actual_seq_lengths,
+                scale=self.head_k_dim**-0.5,
+                g=g,
+            )
+            fused_ssm_state_scatter_cast(ssm_state, prefill_state_indices, last_recurrent_state)
+            core_attn_out[:num_actual_tokens] = o
             maybe_save_kv_layer_to_connector("", [])
             return
 

@@ -33,6 +33,7 @@ from vllm.v1.attention.backends.utils import (
 )
 from vllm.v1.kv_cache_interface import AttentionSpec
 
+from vllm_ascend.ascend_config import get_ascend_config
 from vllm_ascend.ops.triton.fla.utils import (
     prepare_chunk_indices,
     prepare_chunk_offsets,
@@ -738,6 +739,8 @@ class AscendGDNAttentionMetadataBuilder(GDNAttentionMetadataBuilder):
             chunk_indices = non_spec_chunked_prefill_metadata.chunk_indices_chunk64
             chunk_offsets = non_spec_chunked_prefill_metadata.chunk_offsets_chunk64
 
+        prefill_has_any_initial_state = True
+        prefill_actual_seq_lengths: torch.Tensor | None = None
         if num_prefills > 0:
             (
                 has_initial_state,
@@ -758,6 +761,26 @@ class AscendGDNAttentionMetadataBuilder(GDNAttentionMetadataBuilder):
                 prefill_has_initial_state = has_initial_state[num_decodes:]
             else:
                 prefill_has_initial_state = has_initial_state
+            try:
+                prefill_enabled = get_ascend_config().qwen35_gdn_prefill_fused
+            except RuntimeError:
+                # Metadata may be constructed outside an initialized engine.
+                prefill_enabled = False
+            if prefill_enabled:
+                seq_lens_cpu_ub = m.seq_lens_cpu_upper_bound
+                if seq_lens_cpu_ub is not None and spec_sequence_masks_cpu is None:
+                    q_lens_cpu = query_start_loc_cpu[1:] - query_start_loc_cpu[:-1]
+                    n_reqs = q_lens_cpu.numel()
+                    if seq_lens_cpu_ub.numel() >= n_reqs:
+                        req_seq_ub = seq_lens_cpu_ub[:n_reqs]
+                        if num_decodes > 0:
+                            req_seq_ub = req_seq_ub[num_decodes:]
+                            q_lens_cpu = q_lens_cpu[num_decodes:]
+                        prefill_has_any_initial_state = bool((req_seq_ub > q_lens_cpu).any().item())
+                if prefill_query_start_loc_cpu is not None:
+                    prefill_actual_seq_lengths = torch.diff(prefill_query_start_loc_cpu).to(
+                        device=query_start_loc.device, dtype=torch.int32, non_blocking=True
+                    )
         else:
             has_initial_state = None
 
@@ -866,6 +889,8 @@ class AscendGDNAttentionMetadataBuilder(GDNAttentionMetadataBuilder):
             batch_ptr=batch_ptr,
             token_chunk_offset_ptr=token_chunk_offset_ptr,
         )
+        attn_metadata.prefill_has_any_initial_state = prefill_has_any_initial_state
+        attn_metadata.prefill_actual_seq_lengths = prefill_actual_seq_lengths
         attn_metadata = self._attach_non_spec_prefill_metadata(
             attn_metadata,
             non_spec_chunked_prefill_metadata,

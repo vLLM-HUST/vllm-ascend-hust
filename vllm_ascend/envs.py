@@ -28,6 +28,9 @@ from typing import Any
 # begin-env-vars-definition
 
 env_variables: dict[str, Callable[[], Any]] = {
+    # Public, non-sensitive Split-Batch service switch. Only "1" enables the
+    # Qwen3.5 GDN prefill fusion. Explicit additional_config takes precedence.
+    "VLLM_HUST_GDN_PREFILL_FUSED": lambda: os.getenv("VLLM_HUST_GDN_PREFILL_FUSED", "0") == "1",
     # max compile thread number for package building. Usually, it is set to
     # the number of CPU cores. If not set, the default value is None, which
     # means all number of CPU cores will be used.
