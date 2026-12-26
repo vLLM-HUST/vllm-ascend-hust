@@ -30,6 +30,7 @@ from vllm.config import get_current_vllm_config, get_current_vllm_config_or_none
 from vllm.distributed.parallel_state import get_ep_group
 from vllm.triton_utils import HAS_TRITON
 
+from vllm_ascend import envs
 from vllm_ascend.ascend_config import get_ascend_config
 from vllm_ascend.ascend_forward_context import get_mc2_tokens_capacity
 from vllm_ascend.device.device_op import DeviceOperator
@@ -360,7 +361,7 @@ class TokenDispatcherWithAllGather(MoETokenDispatcher[MoEAllGatherCombineMetadat
             return False
         ascend = get_ascend_config()
         return (
-            ascend.qwen35_moe_decode_dispatch
+            envs.VLLM_HUST_MOE_DECODE_DISPATCH
             and config.model_config.hf_text_config.model_type == "qwen3_5_moe_text"
             and config.parallel_config.tensor_parallel_size == 2
             and not config.parallel_config.enable_expert_parallel

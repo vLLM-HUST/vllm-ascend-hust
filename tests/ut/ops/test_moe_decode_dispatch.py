@@ -13,6 +13,7 @@ from unittest.mock import Mock
 import pytest
 import torch
 
+from vllm_ascend import envs
 from vllm_ascend.ascend_config import AscendConfig
 from vllm_ascend.ops.fused_moe import token_dispatcher as dispatcher
 from vllm_ascend.ops.fused_moe.dataclass.moe_quant import MoEQuantParams
@@ -28,10 +29,10 @@ def configs(monkeypatch):
         lora_config=None,
     )
     ascend = SimpleNamespace(
-        qwen35_moe_decode_dispatch=True,
         eplb_config=SimpleNamespace(dynamic_eplb=False),
         enable_force_eplb=False,
     )
+    monkeypatch.setenv("VLLM_HUST_MOE_DECODE_DISPATCH", "1")
     monkeypatch.setattr(dispatcher, "HAS_TRITON", True)
     monkeypatch.setattr(dispatcher, "get_ascend_config", lambda: ascend)
     monkeypatch.setattr(dispatcher, "get_current_vllm_config_or_none", lambda: cfg)
@@ -63,8 +64,12 @@ def inputs():
     )
 
 
-def test_ascend_config_default_is_off():
-    assert AscendConfig.__dataclass_fields__["qwen35_moe_decode_dispatch"].default is False
+def test_env_switch_default_is_off(monkeypatch):
+    monkeypatch.delenv("VLLM_HUST_MOE_DECODE_DISPATCH", raising=False)
+    assert "qwen35_moe_decode_dispatch" not in AscendConfig.__dataclass_fields__
+    assert envs.VLLM_HUST_MOE_DECODE_DISPATCH is False
+    monkeypatch.setenv("VLLM_HUST_MOE_DECODE_DISPATCH", "1")
+    assert envs.VLLM_HUST_MOE_DECODE_DISPATCH is True
 
 
 def test_single_row_hit_and_multi_row_fallback(configs):
@@ -80,6 +85,7 @@ def test_cold_import_without_triton():
     root = Path(__file__).resolve().parents[3]
     script = textwrap.dedent(
         """
+        import os
         import sys
         from types import SimpleNamespace
         from unittest.mock import Mock
@@ -102,10 +108,10 @@ def test_cold_import_without_triton():
             lora_config=None,
         )
         ascend = SimpleNamespace(
-            qwen35_moe_decode_dispatch=True,
             eplb_config=SimpleNamespace(dynamic_eplb=False),
             enable_force_eplb=False,
         )
+        os.environ["VLLM_HUST_MOE_DECODE_DISPATCH"] = "1"
         dispatcher.get_current_vllm_config_or_none = lambda: config
         dispatcher.get_ascend_config = lambda: ascend
         dispatcher.get_current_hardware_profile = lambda: Mock(supports=lambda cap: True)
@@ -135,8 +141,13 @@ def test_static_dispatch_guards(configs, monkeypatch):
     assert not make_dispatcher(top_k=4).use_decode_dispatch
     assert not make_dispatcher(experts=128).use_decode_dispatch
     assert not make_dispatcher(local=128).use_decode_dispatch
+    with monkeypatch.context() as m:
+        m.setenv("VLLM_HUST_MOE_DECODE_DISPATCH", "0")
+        assert not make_dispatcher().use_decode_dispatch, "VLLM_HUST_MOE_DECODE_DISPATCH=0"
+    with monkeypatch.context() as m:
+        m.delenv("VLLM_HUST_MOE_DECODE_DISPATCH", raising=False)
+        assert not make_dispatcher().use_decode_dispatch, "VLLM_HUST_MOE_DECODE_DISPATCH unset"
     for obj, key, value in [
-        (ascend, "qwen35_moe_decode_dispatch", False),
         (ascend.eplb_config, "dynamic_eplb", True),
         (ascend, "enable_force_eplb", True),
         (config, "lora_config", object()),

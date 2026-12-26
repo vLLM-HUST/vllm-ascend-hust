@@ -33,7 +33,6 @@ from vllm.v1.attention.backends.gdn_attn import GDNAttentionMetadata
 from vllm.v1.attention.backends.utils import PAD_SLOT_ID
 
 from vllm_ascend import envs
-from vllm_ascend.ascend_config import get_ascend_config
 from vllm_ascend.attention.utils import (
     maybe_save_kv_layer_to_connector,
     wait_for_kv_layer_from_connector,
@@ -64,9 +63,8 @@ from vllm_ascend.ops.triton.mamba.causal_conv1d import extract_last_width
 # 一次性完成并替换 weight —— v1 的 forward 内 lazy 实例缓存在 dynamo 下失效
 # (每步重 cat, 1015-175721 窗实测 ConcatD +2636ms 净回归)。
 _MERGE_GDN_INPROJ = os.environ.get("VLLM_HUST_GDN_MERGE_INPROJ", "0") == "1"
-# Env alias for additional_config.qwen35_gdn_decode_preprocess, so service
-# deployments can gate the fused decode preprocess like every other host op.
-_DECODE_PREPROCESS_ENV = os.environ.get("VLLM_HUST_GDN_DECODE_PREPROCESS", "0") == "1"
+# Opt-in Split-Batch switch for fused BF16 single-token GDN decode preprocess.
+_DECODE_PREPROCESS_ENV = envs.VLLM_HUST_GDN_DECODE_PREPROCESS
 _MAX_FUSED_DECODE_TOKENS = 128
 
 
@@ -133,12 +131,9 @@ class AscendGatedDeltaNetAttention(GatedDeltaNetAttention, HpcModule):
 
         由 model_loader 的 HpcModule 协议在权重加载后、dynamo 编译/图捕获前调用。
         """
-        try:
-            self._gdn_prefill_fused = bool(get_ascend_config().qwen35_gdn_prefill_fused)
-        except RuntimeError:
-            self._gdn_prefill_fused = False
-        # Resolve VLLM_HUST_GDN_PREFILL_FUSED through AscendConfig. Register the
-        # custom op before graph capture, only for an opted-in model.
+        # Resolve VLLM_HUST_GDN_PREFILL_FUSED and register the custom op before
+        # graph capture only for an opted-in model.
+        self._gdn_prefill_fused = bool(envs.VLLM_HUST_GDN_PREFILL_FUSED)
         if self._gdn_prefill_fused:
             from vllm_ascend.ops.triton.gdn_prefill_fused import strided_z_gated_rmsnorm_supported
 
@@ -632,7 +627,7 @@ class AscendGatedDeltaNetAttention(GatedDeltaNetAttention, HpcModule):
             and desc.uniform
             # The dummy warmup uses NONE before FULL graph capture.
             and forward_context.cudagraph_runtime_mode in (CUDAGraphMode.NONE, CUDAGraphMode.FULL)
-            and (get_ascend_config().qwen35_gdn_decode_preprocess or _DECODE_PREPROCESS_ENV)
+            and _DECODE_PREPROCESS_ENV
             and 0 < num_actual_tokens <= _MAX_FUSED_DECODE_TOKENS
             and fused_gdn_decode_preprocess_supported(
                 self.num_k_heads // self.tp_size, self.num_v_heads // self.tp_size

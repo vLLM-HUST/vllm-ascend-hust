@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import torch
 
 import vllm_ascend.ops  # noqa: F401
+from vllm_ascend import envs
 from vllm_ascend.ascend_config import AscendConfig
 from vllm_ascend.ops.triton.gdn_prefill_fused import (
     fused_gdn_prefill_preprocess_supported,
@@ -15,9 +16,12 @@ from vllm_ascend.ops.triton.gdn_prefill_fused import (
 )
 
 
-def test_config_default_off():
-    field = AscendConfig.__dataclass_fields__["qwen35_gdn_prefill_fused"]
-    assert field.default is False
+def test_config_default_off(monkeypatch):
+    monkeypatch.delenv("VLLM_HUST_GDN_PREFILL_FUSED", raising=False)
+    assert "qwen35_gdn_prefill_fused" not in AscendConfig.__dataclass_fields__
+    assert envs.VLLM_HUST_GDN_PREFILL_FUSED is False
+    monkeypatch.setenv("VLLM_HUST_GDN_PREFILL_FUSED", "1")
+    assert envs.VLLM_HUST_GDN_PREFILL_FUSED is True
 
 
 def test_support_guards():
