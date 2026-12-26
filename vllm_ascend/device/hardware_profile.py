@@ -44,6 +44,7 @@ class HardwareCapability(Enum):
     MC2_HIERARCHY_COMM = auto()
     MOE_DISPATCH_EXTRA_ARGS = auto()
     MOE_DISPATCH_SHARED_EXPERT_ARGS = auto()
+    MOE_SPARSE_GROUP_LIST = auto()
     NPUGRAPH_EX = auto()
     NPU_TOP_K_TOP_P = auto()
     PAGED_ATTENTION = auto()
@@ -166,7 +167,8 @@ _HARDWARE_PROFILES: Mapping[AscendDeviceType, HardwareProfile] = MappingProxyTyp
             weight_layout_policy=WeightLayoutPolicy.CONFIGURABLE,
             moe_comm_policy=MoECommPolicy.CAPACITY_AND_EXPERT_DENSITY,
             quantization_backend_family=QuantizationBackendFamily.STANDARD,
-            capabilities=_STANDARD_CAPABILITIES | {HardwareCapability.NPU_TOP_K_TOP_P},
+            capabilities=_STANDARD_CAPABILITIES
+            | {HardwareCapability.NPU_TOP_K_TOP_P, HardwareCapability.MOE_SPARSE_GROUP_LIST},
         ),
         AscendDeviceType.A3: HardwareProfile(
             _device_type=AscendDeviceType.A3,

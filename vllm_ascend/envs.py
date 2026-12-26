@@ -71,6 +71,12 @@ env_variables: dict[str, Callable[[], Any]] = {
     "VLLM_VERSION": lambda: os.getenv("VLLM_VERSION", None),
     # Whether to anbale dynamic EPLB
     "DYNAMIC_EPLB": lambda: os.getenv("DYNAMIC_EPLB", "false").lower(),
+    # Opt in to the Split Batch pure-decode QKV unpack and normalization.
+    # The host proposal uses VLLM_HUST_GDN_QKV_NORM. An explicit Ascend
+    # setting takes precedence, including "0" to disable an inherited opt-in.
+    "VLLM_ASCEND_GDN_QKV_NORM": lambda: (
+        os.getenv("VLLM_ASCEND_GDN_QKV_NORM", os.getenv("VLLM_HUST_GDN_QKV_NORM", "0")) == "1"
+    ),
     # Control the aclrtMemcpyBatchAsync compile path for KV cache offloading.
     # "1": force enable, "0": force disable, None: auto-detect from CANN headers.
     "VLLM_ASCEND_ENABLE_BATCH_MEMCPY": lambda: os.getenv("VLLM_ASCEND_ENABLE_BATCH_MEMCPY", None),
