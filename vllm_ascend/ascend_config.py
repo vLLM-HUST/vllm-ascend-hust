@@ -25,7 +25,6 @@ from pydantic import ConfigDict, TypeAdapter, model_validator
 from vllm.logger import logger
 from vllm.utils.math_utils import cdiv
 
-from vllm_ascend import envs
 from vllm_ascend.config_utils import config
 
 if TYPE_CHECKING:
@@ -389,9 +388,6 @@ class AscendConfig:
     multistream_dsv4_dsa_overlap: bool = True
     enable_prefill_mc2: bool = False
     multistream_overlap_shared_expert: bool = False
-    qwen35_gdn_decode_preprocess: bool = False
-    qwen35_gdn_prefill_fused: bool = False
-    qwen35_moe_decode_dispatch: bool = False
     enable_kv_nz: bool = False
     enable_mc2_hierarchy_comm: bool = False  # deprecated, will be replaced by mc2_comm_alg = "hierarchy"
     enable_reduce_sample: bool = False
@@ -1443,7 +1439,6 @@ def init_ascend_config(vllm_config):
         "batch_job_sched_config",
     }
     kwargs = {k: v for k, v in additional_config.items() if k not in _NON_USER_INPUT_KEYS}
-    kwargs.setdefault("qwen35_gdn_prefill_fused", envs.VLLM_HUST_GDN_PREFILL_FUSED)
     unknown_keys = sorted(set(kwargs) - AscendConfig.__dataclass_fields__.keys())
     # vLLM-Omni shares this mapping with the platform plugin. Preserve its
     # extension keys on VllmConfig while excluding them from Ascend validation.

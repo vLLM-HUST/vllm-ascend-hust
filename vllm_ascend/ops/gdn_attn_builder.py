@@ -33,7 +33,7 @@ from vllm.v1.attention.backends.utils import (
 )
 from vllm.v1.kv_cache_interface import AttentionSpec
 
-from vllm_ascend.ascend_config import get_ascend_config
+from vllm_ascend import envs
 from vllm_ascend.ops.triton.fla.utils import (
     prepare_chunk_indices,
     prepare_chunk_offsets,
@@ -761,11 +761,7 @@ class AscendGDNAttentionMetadataBuilder(GDNAttentionMetadataBuilder):
                 prefill_has_initial_state = has_initial_state[num_decodes:]
             else:
                 prefill_has_initial_state = has_initial_state
-            try:
-                prefill_enabled = get_ascend_config().qwen35_gdn_prefill_fused
-            except RuntimeError:
-                # Metadata may be constructed outside an initialized engine.
-                prefill_enabled = False
+            prefill_enabled = bool(envs.VLLM_HUST_GDN_PREFILL_FUSED)
             if prefill_enabled:
                 seq_lens_cpu_ub = m.seq_lens_cpu_upper_bound
                 if seq_lens_cpu_ub is not None and spec_sequence_masks_cpu is None:

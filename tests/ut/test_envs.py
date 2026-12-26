@@ -68,6 +68,22 @@ class TestEnvVariables(TestBase):
             with self.subTest(settings=settings), patch.dict(os.environ, settings, clear=True):
                 self.assertIs(envs_ascend.VLLM_ASCEND_GDN_QKV_NORM, expected)
 
+    def test_hust_opt_in_switches(self):
+        for name in (
+            "VLLM_HUST_GDN_DECODE_PREPROCESS",
+            "VLLM_HUST_GDN_PREFILL_FUSED",
+            "VLLM_HUST_MOE_DECODE_DISPATCH",
+        ):
+            for settings, expected in [
+                ({}, False),
+                ({name: "0"}, False),
+                ({name: "1"}, True),
+                ({name: "true"}, False),
+                ({name: "yes"}, False),
+            ]:
+                with self.subTest(name=name, settings=settings), patch.dict(os.environ, settings, clear=True):
+                    self.assertIs(getattr(envs_ascend, name), expected)
+
     def test_dir_and_getattr(self):
         self.assertEqual(sorted(envs_ascend.__dir__()), sorted(self.env_vars))
         for var_name in self.env_vars:
